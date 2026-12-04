@@ -107,7 +107,7 @@
 {% macro stat(label, value, tone=None, small=False) -%}
 <div class="summary-card {{ 'tone-' ~ tone if tone }}">
     <h3>{{ label }}</h3>
-    <p class="{{ 'sm' if small }}">{{ value if value not in [None, ''] else '—' }}</p>
+    <p class="{{ 'sm' if small }}">{{ value if value not in [None, ''] else 'N/A' }}</p>
 </div>
 {%- endmacro %}
 

@@ -1,4 +1,4 @@
-/* CyberSentinel — client-side behaviour
+/* CyberSentinel: client-side behaviour
    Theme, sidebar, scan overlay, tool search, sample targets,
    report export and small per-page helpers. */
 

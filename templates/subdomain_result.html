@@ -13,7 +13,7 @@
     {{ ui.stat("Discovered", report.total_found) }}
     {{ ui.stat("Live (resolving)", report.live_count, "ok") }}
     {{ ui.stat("Not resolving", report.dead_count, "warn" if report.dead_count else None) }}
-    {{ ui.stat("Live ratio", ((report.live_count / report.total_found * 100) | round | int ~ "%") if report.total_found else "—") }}
+    {{ ui.stat("Live ratio", ((report.live_count / report.total_found * 100) | round | int ~ "%") if report.total_found else "N/A") }}
 </div>
 
 <div class="result-card">

@@ -24,7 +24,7 @@
 
     <div class="card">
 
-        {{ ui.target_input("target", "Target domain", "example.com", hint="Use a domain name — WHOIS, DNS, SSL and header checks need one.", icon_name="target") }}
+        {{ ui.target_input("target", "Target domain", "example.com", hint="Use a domain name; WHOIS, DNS, SSL and header checks need one.", icon_name="target") }}
 
         <div class="field" style="margin-top:24px">
             <div class="module-toolbar">
@@ -69,7 +69,7 @@
     </div>
 
     {{ ui.info_panel(
-        ["One target, many modules, one report", "Per-module success / failure — one failing check never stops the rest", "Geolocation uses the resolved IP automatically", "Single JSON export of the full assessment"],
+        ["One target, many modules, one report", "Per-module success or failure; one failing check never stops the rest", "Geolocation uses the resolved IP automatically", "Single JSON export of the full assessment"],
         samples=["example.com", "github.com", "scanme.nmap.org"], tool=current_tool,
         notice="Subdomain discovery and large port ranges add the most time to a scan."
     ) }}
