@@ -56,9 +56,11 @@ def get_crtsh(domain):
 
             for name in names:
 
-                name = name.strip().lower()
+                # Wildcard certificates list names such as "*.example.com";
+                # strip the wildcard label so only real host names remain.
+                name = name.strip().lower().lstrip("*.")
 
-                if domain in name:
+                if name == domain or name.endswith("." + domain):
 
                     subdomains.add(name)
 
