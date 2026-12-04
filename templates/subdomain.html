@@ -1,67 +1,20 @@
 {% extends "base.html" %}
-
-{% block title %}Subdomain Finder{% endblock %}
+{% import "_macros.html" as ui with context %}
 
 {% block content %}
 
+{{ ui.page_head(current_tool) }}
+
 <div class="tool-container">
 
-    <div class="tool-header">
-
-        <h1>Subdomain Discovery</h1>
-
-        <p>
-            Discover publicly exposed subdomains using Certificate Transparency logs.
-        </p>
-
+    <div class="card">
+        <form class="tool-form" action="/subdomain" method="POST" data-scan data-scan-label="Enumerating subdomains">
+            {{ ui.target_input("domain", "Root domain", "example.com", hint="Queries certificate transparency logs and passive DNS, then checks which names resolve.", icon_name="branch") }}
+            {{ ui.submit("Find subdomains") }}
+        </form>
     </div>
 
-    <div class="tool-info">
-
-        <h3>Capabilities</h3>
-
-        <ul>
-
-            <li>Certificate Transparency Search</li>
-
-            <li>Live DNS Validation</li>
-
-            <li>Duplicate Removal</li>
-
-            <li>Export Ready Results</li>
-
-        </ul>
-
-    </div>
-
-    <form class="tool-form" action="/subdomain" method="POST">
-
-        <label>Target Domain</label>
-
-        <input
-            class="tool-input"
-            type="text"
-            name="domain"
-            placeholder="example.com"
-            required>
-
-        <button class="primary-btn">
-
-            Discover Subdomains
-
-        </button>
-
-    </form>
-
-    <div class="tool-actions">
-
-        <a href="/" class="secondary-btn">
-
-            ← Back to Dashboard
-
-        </a>
-
-    </div>
+    {{ ui.info_panel(['Subdomains from crt.sh certificate logs', 'Passive DNS from AlienVault OTX and HackerTarget', 'Live / unresolved status for each name', 'Filterable, exportable asset list'], samples=['example.com', 'nmap.org', 'python.org'], tool=current_tool, notice='Large domains can take 30 seconds or more while third-party sources respond.') }}
 
 </div>
 

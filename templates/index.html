@@ -1,274 +1,146 @@
 {% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
 
-{% block title %}CyberSentinel{% endblock %}
-{% block page_title %}CyberSentinel{% endblock %}
-{% block subtitle %}Professional Cyber Reconnaissance Platform{% endblock %}
+{% block title %}Dashboard{% endblock %}
 
 {% block content %}
 
 <section class="hero">
-  <div class="hero-left">
-    <h1>CyberSentinel</h1>
-    <p>A modular reconnaissance platform for network discovery, information gathering and web security assessment.</p>
-    <div class="hero-buttons">
-      <a href="#modules" class="primary-btn">Explore Tools</a>
-      <a href="#workflow" class="secondary-btn">Workflow</a>
+
+    <div class="card hero-main">
+        <div class="eyebrow">{{ ui.icon("logo") }} Reconnaissance console</div>
+        <h1>Map a target's exposure in one place.</h1>
+        <p class="lede">
+            CyberSentinel brings network discovery, DNS and registration intelligence,
+            and web security checks into one modular platform — with exportable reports for every scan.
+        </p>
+
+        <form class="quick-scan" action="/unified" method="POST" data-scan data-scan-label="Running quick assessment">
+            <label class="field-label" for="target-input">Quick assessment</label>
+            <div class="quick-scan-row" style="margin-top:7px">
+                <div class="input-with-icon">
+                    {{ ui.icon("target") }}
+                    <input class="input" id="target-input" type="text" name="target" placeholder="example.com"
+                           autocomplete="off" autocapitalize="off" spellcheck="false" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-lg">{{ ui.icon("arrow-right") }} Scan</button>
+            </div>
+            {% for m in ["ping", "dns", "whois", "ssl", "headers"] %}
+            <input type="hidden" name="modules" value="{{ m }}">
+            {% endfor %}
+            <input type="hidden" name="start_port" value="1">
+            <input type="hidden" name="end_port" value="1000">
+            <p class="field-hint">
+                Runs ping, DNS, WHOIS, SSL and security-header checks together.
+                Need ports or subdomains? <a href="/unified" style="color:var(--accent-text)">Customise the scan →</a>
+            </p>
+        </form>
     </div>
-  </div>
-  <div class="hero-right">
-    <div class="hero-card">
-      <h2>Platform Overview</h2>
-      <table class="mini-table">
-        <tr><td>Modules</td><td>8</td></tr>
-        <tr><td>Export</td><td>JSON</td></tr>
-        <tr><td>Framework</td><td>Flask</td></tr>
-        <tr><td>Status</td><td>Operational</td></tr>
-      </table>
+
+    <div class="hero-side">
+        <div class="stat-strip">
+            {{ ui.stat("Recon modules", TOOLS | length) }}
+            {{ ui.stat("Categories", TOOLS | map(attribute="category") | unique | list | length) }}
+            {{ ui.stat("Report export", "JSON") }}
+            {{ ui.stat("Architecture", "Modular", small=True) }}
+        </div>
+
+        <div class="card stack-card">
+            <h3>Under the hood</h3>
+            <dl class="meta-list">
+                <dt>Backend</dt><dd>Python · Flask</dd>
+                <dt>Networking</dt><dd>socket · ssl</dd>
+                <dt>DNS</dt><dd>dnspython</dd>
+                <dt>Registration</dt><dd>python-whois</dd>
+                <dt>Passive sources</dt><dd>crt.sh · OTX · HackerTarget</dd>
+            </dl>
+        </div>
     </div>
-  </div>
+
 </section>
 
-<section class="stats-grid">
-<div class="stat-card"><h3>Recon Modules</h3><p>8</p></div>
-<div class="stat-card"><h3>Categories</h3><p>4</p></div>
-<div class="stat-card"><h3>Reports</h3><p>JSON</p></div>
-<div class="stat-card"><h3>Architecture</h3><p>Modular</p></div>
+
+<section id="modules" class="section">
+
+    <div class="section-head">
+        <div>
+            <h2 class="section-title">Modules</h2>
+            <p class="section-note">Run each tool on its own, or combine them with the Unified Scanner.</p>
+        </div>
+        <div class="input-with-icon tool-search">
+            {{ ui.icon("search") }}
+            <input id="toolSearch" class="input" type="text" placeholder="Filter modules   ( / )" aria-label="Filter modules">
+        </div>
+    </div>
+
+    <div class="tool-grid">
+        {% for tool in TOOLS %}
+        <a href="{{ tool.path }}" class="tool-card {{ 'featured' if loop.first }}"
+           data-search="{{ tool.name }} {{ tool.category }} {{ tool.keywords }}">
+            <div class="tool-card-top">
+                <span class="tool-icon">{{ ui.icon(tool.icon) }}</span>
+                {{ ui.icon("arrow-right", "arrow") }}
+            </div>
+            <span class="tool-category">{{ tool.category }}</span>
+            <h3 class="tool-title">{{ tool.name }}</h3>
+            <p class="tool-desc">{{ tool.desc }}</p>
+            <div class="tool-meta">
+                <span>{{ tool.level }}</span>
+                <span>{{ tool.time }}</span>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+
+    <div id="no-results" class="no-results">No modules match that search.</div>
+
 </section>
 
-<section id="modules">
-<h2 class="section-title">Reconnaissance Modules</h2>
 
-<div class="tool-grid">
-    <!-- <a href="/attack-surface"
-class="tool-card"
-data-search="attack surface mapper asm reconnaissance vulnerability">
+<section id="workflow" class="section">
 
-<span class="tool-category featured-tool">
-
-Advanced Recon
-
-</span>
-
-<h3 class="tool-title">
-
-Attack Surface Mapper
-
-</h3>
-
-<p class="tool-desc">
-
-Build a complete security profile of a target by combining reconnaissance, infrastructure analysis, exposure discovery, risk scoring and executive reporting.
-
-</p>
-
-<div class="tool-meta">
-
-<span>Advanced</span>
-
-<span>2–5 min</span>
-
-</div>
-
-<span class="launch-btn">
-
-Launch Tool →
-
-</span>
-
-</a> -->
-
-  <a href="/unified" class="tool-card"
-data-search="unified scanner reconnaissance automation port scan dns whois ssl headers subdomain geolocation">
-
-<span class="tool-category featured-tool">Integrated Reconnaissance</span>
-
-<h3 class="tool-title">Unified Scanner</h3>
-
-<p class="tool-desc">
-Run multiple CyberSentinel modules in a single workflow. Select the reconnaissance tools you need and generate one comprehensive intelligence report.
-</p>
-
-<div class="tool-meta">
-    <span>Advanced</span>
-    <span>Custom</span>
-</div>
-
-<span class="launch-btn">
-Launch Unified Scanner →
-</span>
-
-</a>
-
-<a href="/portscan" class="tool-card" data-search="port scanner tcp banner services">
-<span class="tool-category">Network Reconnaissance</span>
-<h3 class="tool-title">Port Scanner</h3>
-<p class="tool-desc">Discover open TCP ports, identify services, perform banner grabbing and technology detection.</p>
-<div class="tool-meta"><span>Basic</span><span>&lt;10 s</span></div>
-<span class="launch-btn">Launch Tool →</span>
-</a>
-
-<a href="/ping" class="tool-card" data-search="ping latency icmp">
-<span class="tool-category">Network Reconnaissance</span>
-<h3 class="tool-title">Ping Analyzer</h3>
-<p class="tool-desc">Verify host availability and measure latency.</p>
-<div class="tool-meta"><span>Basic</span><span>&lt;5 s</span></div>
-<span class="launch-btn">Launch Tool →</span>
-</a>
-
-<a href="/geo" class="tool-card" data-search="geo ip">
-<span class="tool-category">Information Gathering</span>
-<h3 class="tool-title">IP Geolocation</h3>
-<p class="tool-desc">Retrieve ISP, location and geographic information.</p>
-<div class="tool-meta"><span>Basic</span><span>&lt;3 s</span></div>
-<span class="launch-btn">Launch Tool →</span>
-</a>
-
-<a href="/whois" class="tool-card">
-<span class="tool-category">Information Gathering</span>
-<h3 class="tool-title">WHOIS Lookup</h3>
-<p class="tool-desc">View registrar, dates and registration metadata.</p>
-<div class="tool-meta"><span>Basic</span><span>&lt;3 s</span></div>
-<span class="launch-btn">Launch Tool →</span>
-</a>
-
-<a href="/dns" class="tool-card">
-<span class="tool-category">DNS Intelligence</span>
-<h3 class="tool-title">DNS Enumeration</h3>
-<p class="tool-desc">Collect A, AAAA, MX, NS, TXT, CNAME and SOA records.</p>
-<div class="tool-meta"><span>Intermediate</span><span>&lt;5 s</span></div>
-<span class="launch-btn">Launch Tool →</span>
-</a>
-
-<a href="/subdomain" class="tool-card">
-<span class="tool-category">Asset Discovery</span>
-<h3 class="tool-title">Subdomain Finder</h3>
-<p class="tool-desc">Discover subdomains using CT logs with DNS validation.</p>
-<div class="tool-meta"><span>Intermediate</span><span>10–30 s</span></div>
-<span class="launch-btn">Launch Tool →</span>
-</a>
-
-<a href="/ssl" class="tool-card">
-<span class="tool-category">Web Security</span>
-<h3 class="tool-title">SSL Inspector</h3>
-<p class="tool-desc">Inspect certificates, issuers and TLS configuration.</p>
-<div class="tool-meta"><span>Basic</span><span>&lt;5 s</span></div>
-<span class="launch-btn">Launch Tool →</span>
-</a>
-
-<a href="/headers" class="tool-card">
-<span class="tool-category">Web Security</span>
-<h3 class="tool-title">Security Headers</h3>
-<p class="tool-desc">Review HTTP security headers and missing protections.</p>
-<div class="tool-meta"><span>Intermediate</span><span>&lt;5 s</span></div>
-<span class="launch-btn">Launch Tool →</span>
-</a>
-
-</div>
-</section>
-
-<section id="workflow">
-
-    <h2 class="section-title">
-        Reconnaissance Workflow
-    </h2>
-
-    <p class="section-description">
-        A typical reconnaissance process followed during information gathering
-        and initial security assessment.
-    </p>
+    <div class="section-head">
+        <div>
+            <h2 class="section-title">Reconnaissance methodology</h2>
+            <p class="section-note">The order these modules are typically used in during an initial assessment.</p>
+        </div>
+    </div>
 
     <div class="workflow">
-
-        <div class="workflow-card">
-            <div class="workflow-icon"></div>
-            <h3>Target Selection</h3>
-            <p>Select the domain or IP address to investigate.</p>
+        <div class="workflow-step">
+            <h3>Define the target</h3>
+            <p>Choose the domain or IP address in scope.</p>
         </div>
-
-        <div class="workflow-line"></div>
-
-        <div class="workflow-card">
-            <div class="workflow-icon"></div>
-            <h3>WHOIS Lookup</h3>
-            <p>Collect ownership, registrar and registration metadata.</p>
-        </div>
-
-        <div class="workflow-line"></div>
-
-        <div class="workflow-card">
-            <div class="workflow-icon"></div>
-            <h3>DNS Enumeration</h3>
-            <p>Enumerate DNS records including MX, NS, TXT and SOA.</p>
-        </div>
-
-        <div class="workflow-line"></div>
-
-        <div class="workflow-card">
-            <div class="workflow-icon"></div>
-            <h3>Subdomain Discovery</h3>
-            <p>Identify exposed assets through Certificate Transparency logs.</p>
-        </div>
-
-        <div class="workflow-line"></div>
-
-        <div class="workflow-card">
-            <div class="workflow-icon"></div>
-            <h3>Port Scanning</h3>
-            <p>Discover running services and open TCP ports.</p>
-        </div>
-
-        <div class="workflow-line"></div>
-
-        <div class="workflow-card">
-            <div class="workflow-icon"></div>
-            <h3>SSL Inspection</h3>
-            <p>Inspect TLS certificates and encryption configuration.</p>
-        </div>
-
-        <div class="workflow-line"></div>
-
-        <div class="workflow-card">
-            <div class="workflow-icon"></div>
-            <h3>Header Analysis</h3>
-            <p>Evaluate HTTP response security headers.</p>
-        </div>
-
-        <div class="workflow-line"></div>
-
-        <div class="workflow-card">
-            <div class="workflow-icon"></div>
+        <a href="/whois" class="workflow-step">
+            <h3>WHOIS lookup</h3>
+            <p>Ownership, registrar and registration dates.</p>
+        </a>
+        <a href="/dns" class="workflow-step">
+            <h3>DNS enumeration</h3>
+            <p>A, MX, NS, TXT and SOA records.</p>
+        </a>
+        <a href="/subdomain" class="workflow-step">
+            <h3>Subdomain discovery</h3>
+            <p>Exposed assets from certificate transparency.</p>
+        </a>
+        <a href="/portscan" class="workflow-step">
+            <h3>Port scanning</h3>
+            <p>Open TCP ports and running services.</p>
+        </a>
+        <a href="/ssl" class="workflow-step">
+            <h3>TLS inspection</h3>
+            <p>Certificate chain, validity and protocol.</p>
+        </a>
+        <a href="/headers" class="workflow-step">
+            <h3>Header analysis</h3>
+            <p>Missing HTTP security protections.</p>
+        </a>
+        <a href="/unified" class="workflow-step">
             <h3>Report</h3>
-            <p>Export reconnaissance results in JSON format.</p>
-        </div>
-
+            <p>Consolidate findings and export JSON.</p>
+        </a>
     </div>
 
-</section>
-
-<section id="categories">
-<h2 class="section-title">Platform Capabilities</h2>
-<div class="category-grid">
-<div class="category-card"><h3>Information Gathering</h3><ul><li>WHOIS</li><li>Geo IP</li><li>DNS</li></ul></div>
-<div class="category-card"><h3>Network Reconnaissance</h3><ul><li>Ping</li><li>Port Scanner</li><li>Subdomains</li></ul></div>
-<div class="category-card"><h3>Web Security</h3><ul><li>SSL</li><li>Security Headers</li></ul></div>
-</div>
-</section>
-
-<section id="roadmap">
-<h2 class="section-title">Cybersecurity Learning Roadmap</h2>
-<div class="roadmap">
-<div class="roadmap-item"><div class="roadmap-circle">1</div><h3>Networking</h3></div>
-<div class="roadmap-line"></div>
-<div class="roadmap-item"><div class="roadmap-circle">2</div><h3>Linux</h3></div>
-<div class="roadmap-line"></div>
-<div class="roadmap-item"><div class="roadmap-circle">3</div><h3>Programming</h3></div>
-<div class="roadmap-line"></div>
-<div class="roadmap-item"><div class="roadmap-circle">4</div><h3>Recon</h3></div>
-<div class="roadmap-line"></div>
-<div class="roadmap-item"><div class="roadmap-circle">5</div><h3>Web Security</h3></div>
-<div class="roadmap-line"></div>
-<div class="roadmap-item"><div class="roadmap-circle">6</div><h3>Penetration Testing</h3></div>
-</div>
 </section>
 
 {% endblock %}

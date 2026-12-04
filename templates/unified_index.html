@@ -1,205 +1,80 @@
 {% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
 
-{% block title %}
-Unified Scanner
-{% endblock %}
 
-{% block page_title %}
-Unified Scanner
-{% endblock %}
-
-{% block subtitle %}
-Run multiple reconnaissance modules in a single scan
-{% endblock %}
 
 {% block content %}
 
-<div class="result-header">
+{% set modules = [
+    ("ping", "Ping Analyzer", "Reachability and latency", True),
+    ("dns", "DNS Enumeration", "A, MX, NS, TXT, SOA records", True),
+    ("whois", "WHOIS Lookup", "Registrar and registration dates", True),
+    ("ssl", "SSL Inspector", "Certificate and TLS version", True),
+    ("headers", "Security Headers", "HTTP header grade", True),
+    ("ports", "Port Scanner", "Open TCP ports and services", False),
+    ("subdomains", "Subdomain Finder", "CT logs + passive DNS (slower)", False),
+    ("geo", "IP Geolocation", "Location of the resolved IP", False),
+] %}
 
-    <h1>Unified Reconnaissance Scanner</h1>
+{{ ui.page_head(current_tool, "Choose a target and the modules to run. Every module executes against the same target and the results are merged into one report.") }}
 
-    <p>
+<form action="/unified" method="POST" data-scan data-require-module data-scan-label="Running unified scan">
 
-        Select the reconnaissance modules you want to execute.
-        CyberSentinel will combine all selected results into one
-        comprehensive intelligence report.
+<div class="tool-container">
 
-    </p>
+    <div class="card">
 
-</div>
+        {{ ui.target_input("target", "Target domain", "example.com", hint="Use a domain name — WHOIS, DNS, SSL and header checks need one.", icon_name="target") }}
 
-<form action="/unified" method="POST">
+        <div class="field" style="margin-top:24px">
+            <div class="module-toolbar">
+                <span class="field-label">Modules</span>
+                <div class="links">
+                    <span id="selectedCount" class="selected-count"></span>
+                    <button type="button" id="selectAll" class="link-btn">Select all</button>
+                    <button type="button" id="clearAll" class="link-btn">Clear</button>
+                </div>
+            </div>
 
-<div class="result-card">
+            <div class="module-grid">
+                {% for value, name, desc, checked in modules %}
+                <label class="module-option">
+                    <input type="checkbox" name="modules" value="{{ value }}" {{ 'checked' if checked }}>
+                    <span class="box">{{ ui.icon("check") }}</span>
+                    <span>
+                        <strong>{{ name }}</strong>
+                        <small>{{ desc }}</small>
+                    </span>
+                </label>
+                {% endfor %}
+            </div>
+        </div>
 
-<h2>Target</h2>
+        <div id="port-range" class="port-range">
+            <span class="field-label">Port range <span style="color:var(--faint);font-weight:400">· used by Port Scanner</span></span>
+            <div class="field-row" style="margin-top:8px">
+                <div class="field">
+                    <label for="start_port" class="sr-only">Start port</label>
+                    <input class="input" id="start_port" type="number" name="start_port" value="1" min="1" max="65535">
+                </div>
+                <div class="field">
+                    <label for="end_port" class="sr-only">End port</label>
+                    <input class="input" id="end_port" type="number" name="end_port" value="1000" min="1" max="65535">
+                </div>
+            </div>
+        </div>
 
-<input
-type="text"
-name="target"
-placeholder="google.com or 8.8.8.8"
-required>
+        {{ ui.submit("Run unified scan") }}
 
-</div>
+    </div>
 
-
-<div class="result-card">
-
-<h2>Select Recon Modules</h2>
-<div class="module-controls">
-
-    <button type="button" id="selectAll">
-        ✓ Select All
-    </button>
-
-    <button type="button" id="clearAll">
-        ✕ Clear All
-    </button>
-
-    <span id="selectedCount">
-        0 Modules Selected
-    </span>
-
-</div>
-
-<div class="module-grid">
-
-<label class="module-option">
-<input type="checkbox" name="modules" value="ping" checked>
-<span> Ping</span>
-</label>
-
-<label class="module-option">
-<input type="checkbox" name="modules" value="dns" checked>
-<span> DNS Lookup</span>
-</label>
-
-<label class="module-option">
-<input type="checkbox" name="modules" value="whois" checked>
-<span> WHOIS</span>
-</label>
-
-<label class="module-option">
-<input type="checkbox" name="modules" value="ssl" checked>
-<span> SSL Analysis</span>
-</label>
-
-<label class="module-option">
-<input type="checkbox" name="modules" value="headers" checked>
-<span> Security Headers</span>
-</label>
-
-<label class="module-option">
-<input type="checkbox" name="modules" value="ports">
-<span> Port Scan</span>
-</label>
-
-<label class="module-option">
-<input type="checkbox" name="modules" value="subdomains">
-<span> Subdomain Enumeration</span>
-</label>
-
-<label class="module-option">
-<input type="checkbox" name="modules" value="geo">
-<span> Geolocation</span>
-</label>
+    {{ ui.info_panel(
+        ["One target, many modules, one report", "Per-module success / failure — one failing check never stops the rest", "Geolocation uses the resolved IP automatically", "Single JSON export of the full assessment"],
+        samples=["example.com", "github.com", "scanme.nmap.org"], tool=current_tool,
+        notice="Subdomain discovery and large port ranges add the most time to a scan."
+    ) }}
 
 </div>
-
-</div>
-
-<div class="result-card">
-
-<h2>Port Scan Configuration</h2>
-
-<div class="port-grid">
-
-<div>
-
-<label>Start Port</label>
-
-<input
-type="number"
-name="start_port"
-value="1">
-
-</div>
-
-<div>
-
-<label>End Port</label>
-
-<input
-type="number"
-name="end_port"
-value="1000">
-
-</div>
-
-</div>
-
-</div>
-
-<div class="result-buttons">
-
-<button
-type="submit"
-class="primary-btn">
-
- Start Unified Scan
-
-</button>
-
-</div>
-<script>
-    const boxes = document.querySelectorAll(
-    'input[name="modules"]'
-);
-
-const count = document.getElementById(
-    "selectedCount"
-);
-
-function updateCount(){
-
-    const total = document.querySelectorAll(
-        'input[name="modules"]:checked'
-    ).length;
-
-    count.textContent =
-        `${total} Modules Selected`;
-
-}
-
-document.getElementById("selectAll")
-.addEventListener("click",()=>{
-
-    boxes.forEach(box=>box.checked=true);
-
-    updateCount();
-
-});
-
-document.getElementById("clearAll")
-.addEventListener("click",()=>{
-
-    boxes.forEach(box=>box.checked=false);
-
-    updateCount();
-
-});
-
-boxes.forEach(box=>{
-
-    box.addEventListener(
-        "change",
-        updateCount
-    );
-
-});
-
-updateCount();
-</script>
 
 </form>
 

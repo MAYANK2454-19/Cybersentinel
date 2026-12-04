@@ -1,311 +1,68 @@
-```html
 {% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
 
-{% block title %}
-DNS Report
-{% endblock %}
-
-{% block page_title %}
-DNS Enumeration
-{% endblock %}
-
-{% block subtitle %}
-DNS Intelligence & Record Enumeration
-{% endblock %}
+{% block title %}DNS · {{ report.domain }}{% endblock %}
 
 {% block content %}
 
-<div class="result-header">
+{% set groups = [
+    ("A", "IPv4 addresses"),
+    ("AAAA", "IPv6 addresses"),
+    ("MX", "Mail exchangers"),
+    ("NS", "Name servers"),
+    ("CNAME", "Canonical name"),
+    ("SOA", "Start of authority"),
+] %}
 
-    <h1>DNS Enumeration Report</h1>
+{% set total = namespace(n=0) %}
+{% for key, _ in groups + [("TXT", "")] %}{% set total.n = total.n + (report.get(key) or []) | length %}{% endfor %}
 
-    <p>
-
-        DNS records have been successfully collected for the target
-        domain. The information below can assist during infrastructure
-        discovery and external reconnaissance.
-
-    </p>
-
-</div>
-
-
+{{ ui.report_header(current_tool, report.domain, "dns_report.json", [total.n ~ " records resolved"]) }}
 
 <div class="summary-grid">
-
-    <div class="summary-card">
-
-        <h3>Target Domain</h3>
-
-        <p>{{ report.domain }}</p>
-
-    </div>
-
-    <div class="summary-card">
-
-        <h3>A Records</h3>
-
-        <p>{{ report.A|length }}</p>
-
-    </div>
-
-    <div class="summary-card">
-
-        <h3>MX Records</h3>
-
-        <p>{{ report.MX|length }}</p>
-
-    </div>
-
-    <div class="summary-card">
-
-        <h3>Name Servers</h3>
-
-        <p>{{ report.NS|length }}</p>
-
-    </div>
-
+    {{ ui.stat("A records", report.A | length) }}
+    {{ ui.stat("AAAA records", (report.get("AAAA") or []) | length) }}
+    {{ ui.stat("MX records", report.MX | length) }}
+    {{ ui.stat("NS records", report.NS | length) }}
+    {{ ui.stat("TXT records", report.TXT | length) }}
 </div>
 
-
+<div class="grid-2" style="margin-top:20px">
+    {% for key, label in groups %}
+    {% set records = report.get(key) or [] %}
+    {% if records or key in ["A", "AAAA", "MX", "NS"] %}
+    <div class="result-card">
+        <h2><span class="badge plain info">{{ key }}</span> {{ label }} <span class="count">{{ records | length }}</span></h2>
+        {% if records %}
+        <ul class="mono-list">
+            {% for r in records %}<li>{{ r }}</li>{% endfor %}
+        </ul>
+        {% else %}
+        <p class="empty">No {{ key }} records published.</p>
+        {% endif %}
+    </div>
+    {% endif %}
+    {% endfor %}
+</div>
 
 <div class="result-card">
-
-<h2>DNS Records</h2>
-
-
-<details open>
-
-<summary><strong>A Records</strong></summary>
-
-<table class="result-table">
-
-{% for record in report.A %}
-
-<tr>
-
-<td>{{ record }}</td>
-
-</tr>
-
-{% else %}
-
-<tr>
-
-<td>No records found.</td>
-
-</tr>
-
-{% endfor %}
-
-</table>
-
-</details>
-
-
-<details>
-
-<summary><strong>AAAA Records</strong></summary>
-
-<table class="result-table">
-
-{% for record in report.AAAA %}
-
-<tr>
-
-<td>{{ record }}</td>
-
-</tr>
-
-{% else %}
-
-<tr>
-
-<td>No records found.</td>
-
-</tr>
-
-{% endfor %}
-
-</table>
-
-</details>
-
-
-<details>
-
-<summary><strong>MX Records</strong></summary>
-
-<table class="result-table">
-
-{% for record in report.MX %}
-
-<tr>
-
-<td>{{ record }}</td>
-
-</tr>
-
-{% else %}
-
-<tr>
-
-<td>No records found.</td>
-
-</tr>
-
-{% endfor %}
-
-</table>
-
-</details>
-
-
-<details>
-
-<summary><strong>NS Records</strong></summary>
-
-<table class="result-table">
-
-{% for record in report.NS %}
-
-<tr>
-
-<td>{{ record }}</td>
-
-</tr>
-
-{% else %}
-
-<tr>
-
-<td>No records found.</td>
-
-</tr>
-
-{% endfor %}
-
-</table>
-
-</details>
-
-
-<details>
-
-<summary><strong>TXT Records</strong></summary>
-
-<table class="result-table">
-
-{% for record in report.TXT %}
-
-<tr>
-
-<td>{{ record }}</td>
-
-</tr>
-
-{% else %}
-
-<tr>
-
-<td>No records found.</td>
-
-</tr>
-
-{% endfor %}
-
-</table>
-
-</details>
-
+    <h2><span class="badge plain info">TXT</span> Text records <span class="count">{{ report.TXT | length }}</span></h2>
+    {% if report.TXT %}
+    <ul class="mono-list">
+        {% for r in report.TXT %}
+        <li>
+            {% if "v=spf1" in r %}<span class="badge plain ok" style="margin-right:8px">SPF</span>
+            {% elif "DMARC" in r %}<span class="badge plain ok" style="margin-right:8px">DMARC</span>
+            {% elif "verification" in r or "verify" in r %}<span class="badge plain" style="margin-right:8px">verification</span>
+            {% endif %}{{ r }}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">No TXT records published.</p>
+    {% endif %}
 </div>
 
-
-
-<div class="result-card">
-
-<h2>Reconnaissance Summary</h2>
-
-<p>
-
-DNS records reveal important information about the target
-infrastructure including IP addresses, mail servers,
-authoritative name servers and verification records.
-This information is commonly used during reconnaissance
-before service enumeration and vulnerability assessment.
-
-</p>
-
-</div>
-
-
-
-<div class="result-buttons">
-
-<a href="/dns" class="primary-btn">
-
-Run Another Lookup
-
-</a>
-
-<a href="/" class="primary-btn">
-
-Dashboard
-
-</a>
-
-<button class="primary-btn"
-onclick="downloadReport()">
-
-Download JSON
-
-</button>
-
-</div>
-
-
-
-<script type="application/json" id="report-data">
-
-{{ report | tojson }}
-
-</script>
-
-<script>
-
-function downloadReport(){
-
-const raw=document.getElementById("report-data").textContent;
-
-const data=JSON.parse(raw);
-
-const blob=new Blob(
-
-[JSON.stringify(data,null,2)],
-
-{type:"application/json"}
-
-);
-
-const url=URL.createObjectURL(blob);
-
-const a=document.createElement("a");
-
-a.href=url;
-
-a.download="dns_report.json";
-
-document.body.appendChild(a);
-
-a.click();
-
-document.body.removeChild(a);
-
-URL.revokeObjectURL(url);
-
-}
-
-</script>
+{{ ui.report_json(report) }}
 
 {% endblock %}
-```

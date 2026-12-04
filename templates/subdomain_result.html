@@ -1,208 +1,58 @@
-```html
 {% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
 
-{% block title %}
-Subdomain Report
-{% endblock %}
-
-{% block page_title %}
-Subdomain Finder
-{% endblock %}
-
-{% block subtitle %}
-Certificate Transparency & Asset Discovery
-{% endblock %}
+{% block title %}Subdomains · {{ report.domain }}{% endblock %}
 
 {% block content %}
 
-<div class="result-header">
+{% set live = report.live_subdomains | as_set %}
 
-    <h1>Subdomain Enumeration Report</h1>
-
-    <p>
-
-        Certificate Transparency logs have been analyzed to identify
-        publicly discoverable subdomains associated with the target
-        domain.
-
-    </p>
-
-</div>
-
+{{ ui.report_header(current_tool, report.domain, "subdomain_report.json", ["Sources: crt.sh · AlienVault OTX · HackerTarget"]) }}
 
 <div class="summary-grid">
-
-    <div class="summary-card">
-
-        <h3>Target Domain</h3>
-
-        <p>{{ report.domain }}</p>
-
-    </div>
-
-    <div class="summary-card">
-
-        <h3>Total Discovered</h3>
-
-        <p>{{ report.total_found }}</p>
-
-    </div>
-
-    <div class="summary-card">
-
-        <h3>Live Hosts</h3>
-
-        <span class="badge-success">
-
-            {{ report.live_count }}
-
-        </span>
-
-    </div>
-
-    <div class="summary-card">
-
-        <h3>Inactive Hosts</h3>
-
-        <span class="badge-danger">
-
-            {{ report.dead_count }}
-
-        </span>
-
-    </div>
-
+    {{ ui.stat("Discovered", report.total_found) }}
+    {{ ui.stat("Live (resolving)", report.live_count, "ok") }}
+    {{ ui.stat("Not resolving", report.dead_count, "warn" if report.dead_count else None) }}
+    {{ ui.stat("Live ratio", ((report.live_count / report.total_found * 100) | round | int ~ "%") if report.total_found else "—") }}
 </div>
-
 
 <div class="result-card">
+    <h2>{{ ui.icon("branch") }} Subdomains <span class="count"><span id="sub-shown">{{ report.subdomains | length }}</span> shown</span></h2>
 
-    <h2>Discovered Subdomains</h2>
+    <div class="filter-bar">
+        <div class="input-with-icon">
+            {{ ui.icon("search") }}
+            <input id="sub-filter" class="input" type="text" placeholder="Filter subdomains…" aria-label="Filter subdomains">
+        </div>
+        <div class="seg" role="group" aria-label="Filter by status">
+            <button type="button" class="on" data-sub-state="all">All</button>
+            <button type="button" data-sub-state="live">Live</button>
+            <button type="button" data-sub-state="dead">Not resolving</button>
+        </div>
+    </div>
 
-    <table class="result-table">
-
-        <thead>
-
-        <tr>
-
-            <th>#</th>
-
-            <th>Subdomain</th>
-
-        </tr>
-
-        </thead>
-
-        <tbody>
-
-        {% for subdomain in report.subdomains %}
-
-        <tr>
-
-            <td>{{ loop.index }}</td>
-
-            <td>
-
-                <code>
-
-                    {{ subdomain }}
-
-                </code>
-
-            </td>
-
-        </tr>
-
-        {% endfor %}
-
-        </tbody>
-
-    </table>
-
+    <div class="table-wrap scroll-box">
+        <table class="result-table" id="sub-table">
+            <thead>
+                <tr><th style="width:60px">#</th><th>Hostname</th><th style="width:150px">Status</th></tr>
+            </thead>
+            <tbody>
+                {% for subdomain in report.subdomains %}
+                {% set is_live = subdomain in live %}
+                <tr data-name="{{ subdomain | lower }}" data-state="{{ 'live' if is_live else 'dead' }}">
+                    <td class="mono" style="color:var(--faint)">{{ loop.index }}</td>
+                    <td class="mono">{{ subdomain }}</td>
+                    <td>
+                        {% if is_live %}<span class="badge ok">live</span>
+                        {% else %}<span class="badge">no DNS</span>{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </div>
 
-
-<div class="result-card">
-
-    <h2>Reconnaissance Summary</h2>
-
-    <p>
-
-        The discovered subdomains represent publicly exposed assets
-        identified through Certificate Transparency logs. These assets
-        can be further analyzed using DNS Enumeration, Port Scanner,
-        SSL Inspector and Security Header Analysis.
-
-    </p>
-
-</div>
-
-
-<div class="result-buttons">
-
-    <a href="/subdomain" class="primary-btn">
-
-        Run Another Search
-
-    </a>
-
-    <a href="/" class="primary-btn">
-
-        Dashboard
-
-    </a>
-
-    <button class="primary-btn"
-            onclick="downloadReport()">
-
-        Download JSON
-
-    </button>
-
-</div>
-
-
-<script type="application/json" id="report-data">
-
-{{ report | tojson }}
-
-</script>
-
-<script>
-
-function downloadReport(){
-
-    const raw=document.getElementById("report-data").textContent;
-
-    const data=JSON.parse(raw);
-
-    const blob=new Blob(
-
-        [JSON.stringify(data,null,2)],
-
-        {type:"application/json"}
-
-    );
-
-    const url=URL.createObjectURL(blob);
-
-    const a=document.createElement("a");
-
-    a.href=url;
-
-    a.download="subdomain_report.json";
-
-    document.body.appendChild(a);
-
-    a.click();
-
-    document.body.removeChild(a);
-
-    URL.revokeObjectURL(url);
-
-}
-
-</script>
+{{ ui.report_json(report) }}
 
 {% endblock %}
-```

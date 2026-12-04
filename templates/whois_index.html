@@ -1,73 +1,20 @@
 {% extends "base.html" %}
-
-{% block title %}
-
-WHOIS Lookup
-
-{% endblock %}
+{% import "_macros.html" as ui with context %}
 
 {% block content %}
 
+{{ ui.page_head(current_tool) }}
+
 <div class="tool-container">
 
-    <div class="tool-header">
-
-        <h1>WHOIS Lookup</h1>
-
-        <p>
-
-            Retrieve domain registration information and registrar details.
-
-        </p>
-
+    <div class="card">
+        <form class="tool-form" action="/whois" method="POST" data-scan data-scan-label="Querying WHOIS registry">
+            {{ ui.target_input("domain", "Domain name", "example.com", hint="Enter the registered domain without http:// or paths.", icon_name="file") }}
+            {{ ui.submit("Look up WHOIS") }}
+        </form>
     </div>
 
-    <div class="tool-info">
-
-        <h3>Capabilities</h3>
-
-        <ul>
-
-            <li>Registrar Information</li>
-
-            <li>Creation Date</li>
-
-            <li>Expiry Date</li>
-
-            <li>Name Servers</li>
-
-        </ul>
-
-    </div>
-
-    <form class="tool-form" action="/whois" method="POST">
-
-        <label>Domain Name</label>
-
-        <input
-            class="tool-input"
-            type="text"
-            name="domain"
-            placeholder="google.com"
-            required>
-
-        <button class="primary-btn">
-
-            Lookup Domain
-
-        </button>
-
-    </form>
-
-    <div class="tool-actions">
-
-        <a href="/" class="secondary-btn">
-
-            ← Back to Dashboard
-
-        </a>
-
-    </div>
+    {{ ui.info_panel(['Registrar and domain status', 'Creation, update and expiry dates', 'Registrant contact details (where public)', 'Authoritative name servers and DNSSEC'], samples=['example.com', 'github.com', 'wikipedia.org'], tool=current_tool) }}
 
 </div>
 

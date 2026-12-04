@@ -1,9 +1,9 @@
-import threading
+from concurrent.futures import ThreadPoolExecutor
 import socket
 import time
 
 from .network_utils import get_banner, get_ip
-from .port_scan import port_scan
+from .port_scan import scan_ports
 from .detect_service import detect_service
 from .header_parser import head_parser
 from .https_banner import get_https_banner
@@ -66,128 +66,64 @@ def run_scan(
 
     dns_reverse = reverse_lookup(ip)
 
-    all_ports = []
-
-    CHUNK_SIZE = 25
-
-    threads = []
-
-    for start in range(start_port, end_port + 1, CHUNK_SIZE):
-
-        t = threading.Thread(
-
-            target=port_scan,
-
-            args=(
-
-                ip,
-
-                hostname,
-
-                start,
-
-                min(start + CHUNK_SIZE - 1, end_port),
-
-                all_ports
-
-            )
-
-        )
-
-        threads.append(t)
-
-    for t in threads:
-        t.start()
-
-    for t in threads:
-        t.join()
+    all_ports = scan_ports(ip, start_port, end_port)
 
     all_ports.sort()
 
     if len(all_ports) == 0:
 
         raise Exception(
-            "No open ports were discovered in the specified range."
+            f"No open ports were found between {start_port} and {end_port}. "
+            "The host may be firewalled or rate-limiting connection attempts — "
+            "try a different range, or run the scan again in a minute."
         )
 
-    results = {}
-
-    for port in all_ports:
+    def inspect(port):
 
         try:
 
-            if port == 443:
+            if port in (443, 8443):
 
-                raw = get_https_banner(
-                    ip,
-                    hostname,
-                    port
-                )
+                raw = get_https_banner(ip, hostname, port)
 
             else:
 
-                raw = get_banner(
-                    ip,
-                    hostname,
-                    port
-                )
+                raw = get_banner(ip, hostname, port)
 
             headers = head_parser(raw) if raw else {}
 
-            server = headers.get(
-                "server",
-                ""
-            ).lower()
+            server = headers.get("server", "").lower()
 
             if "apache" in server:
-
                 tech = "Apache"
-
             elif "nginx" in server:
-
                 tech = "Nginx"
-
             elif "gws" in server:
-
                 tech = "Google Web Server"
-
             elif "iis" in server:
-
                 tech = "Microsoft IIS"
-
             elif server == "":
-
                 tech = "Unknown"
-
             else:
-
                 tech = server
 
-            results[port] = {
-
+            return {
                 "service": detect_service(port),
-
                 "technology": tech,
-
                 "headers": headers
-
             }
 
         except Exception as e:
 
-            results[port] = {
-
+            return {
                 "service": detect_service(port),
-
                 "technology": "Unknown",
-
-                "headers": {
-
-                    "error": str(e)
-
-                }
-
+                "headers": {"error": str(e)}
             }
+
+    # Grab banners from all open ports at once rather than one by one.
+    with ThreadPoolExecutor(max_workers=min(20, len(all_ports))) as pool:
+        results = dict(zip(all_ports, pool.map(inspect, all_ports)))
 
     scan_time = round(
         time.time() - start_time,

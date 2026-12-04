@@ -1,0 +1,134 @@
+{# ---------------------------------------------------------------
+   Shared UI building blocks. Import with:
+   {% import "_macros.html" as ui with context %}
+   --------------------------------------------------------------- #}
+
+{% macro icon(name, cls="") -%}
+<svg class="icon {{ cls }}" aria-hidden="true"><use href="#i-{{ name }}"></use></svg>
+{%- endmacro %}
+
+
+{# Page heading for a tool's input page #}
+{% macro page_head(tool, lede=None) -%}
+<div class="page-head">
+    <div class="eyebrow">{{ icon(tool.icon) }} {{ tool.category }}</div>
+    <h1>{{ tool.name }}</h1>
+    <p class="lede">{{ lede or tool.desc }}</p>
+</div>
+{%- endmacro %}
+
+
+{# Right-hand info column on tool input pages #}
+{% macro info_panel(checks, samples=None, notice=None, tool=None, target_id="target-input") -%}
+<aside>
+    <div class="info-panel">
+        <h3>What this module reports</h3>
+        <ul class="check-list">
+            {% for item in checks %}
+            <li>{{ icon("check") }}<span>{{ item }}</span></li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    {% if samples %}
+    <div class="info-panel">
+        <h3>Try a sample target</h3>
+        <div class="chips">
+            {% for s in samples %}
+            <button type="button" class="chip" data-fill="{{ s }}" data-target="{{ target_id }}">{{ s }}</button>
+            {% endfor %}
+        </div>
+        {% if tool %}
+        <dl class="meta-list" style="margin-top:18px">
+            <dt>Difficulty</dt><dd>{{ tool.level }}</dd>
+            <dt>Typical runtime</dt><dd>{{ tool.time }}</dd>
+            <dt>Export</dt><dd>JSON</dd>
+        </dl>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% if notice %}
+    <div class="notice">{{ icon("alert") }}<span>{{ notice }}</span></div>
+    {% endif %}
+</aside>
+{%- endmacro %}
+
+
+{# Single text input with leading icon #}
+{% macro target_input(name, label, placeholder, hint=None, icon_name="target", id="target-input", pattern=None, title=None) -%}
+<div class="field">
+    <label for="{{ id }}">{{ label }}</label>
+    <div class="input-with-icon">
+        {{ icon(icon_name) }}
+        <input class="input" id="{{ id }}" type="text" name="{{ name }}" placeholder="{{ placeholder }}"
+               autocomplete="off" autocapitalize="off" spellcheck="false" required
+               {% if pattern %}pattern="{{ pattern }}"{% endif %} {% if title %}title="{{ title }}"{% endif %}>
+    </div>
+    {% if hint %}<span class="field-hint">{{ hint }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+
+{# Primary submit button #}
+{% macro submit(label="Run scan") -%}
+<div class="form-actions">
+    <button type="submit" class="btn btn-primary btn-lg">{{ icon("arrow-right") }} {{ label }}</button>
+</div>
+{%- endmacro %}
+
+
+{# Report header: title, target and actions #}
+{% macro report_header(tool, target, filename, meta=[]) -%}
+<div class="result-header">
+    <div>
+        <div class="eyebrow">{{ icon(tool.icon) }} {{ tool.name }} report</div>
+        <h1 class="target">{{ target }}</h1>
+        <div class="result-meta">
+            <span>{{ icon("clock") }} <span class="js-now"></span></span>
+            {% for m in meta %}<span>{{ m }}</span>{% endfor %}
+        </div>
+    </div>
+    <div class="result-buttons">
+        <a href="{{ tool.path }}" class="btn btn-ghost">{{ icon("refresh") }} New scan</a>
+        <button type="button" class="btn btn-ghost" onclick="window.print()">{{ icon("printer") }} Print / PDF</button>
+        <button type="button" class="btn btn-primary" onclick="downloadReport('{{ filename }}')">{{ icon("download") }} Download JSON</button>
+    </div>
+</div>
+<script>
+    document.querySelectorAll(".js-now").forEach(function (el) {
+        el.textContent = new Date().toLocaleString();
+    });
+</script>
+{%- endmacro %}
+
+
+{# Stat tile #}
+{% macro stat(label, value, tone=None, small=False) -%}
+<div class="summary-card {{ 'tone-' ~ tone if tone }}">
+    <h3>{{ label }}</h3>
+    <p class="{{ 'sm' if small }}">{{ value if value not in [None, ''] else '—' }}</p>
+</div>
+{%- endmacro %}
+
+
+{# Key / value row; greys out N/A values #}
+{% macro kv(label, value) -%}
+{% set empty = value in [None, '', 'N/A', []] %}
+<tr>
+    <th scope="row">{{ label }}</th>
+    <td class="{{ 'na' if empty }}">{{ 'Not available' if empty else value }}</td>
+</tr>
+{%- endmacro %}
+
+
+{# Embeds the raw report so it can be exported as JSON #}
+{% macro report_json(report) -%}
+<script type="application/json" id="report-data">{{ report | tojson }}</script>
+{%- endmacro %}
+
+
+{# Inline error for a failed module in a combined report #}
+{% macro module_error(message) -%}
+<div class="module-error">{{ icon("alert") }}<span>{{ message }}</span></div>
+{%- endmacro %}

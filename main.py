@@ -1,5 +1,11 @@
-from flask import Flask, render_template, request
-from scanner.scanner import run_scan 
+import os
+import re
+import socket
+from urllib.parse import urlsplit
+
+from flask import Flask, render_template, request, send_from_directory
+
+from scanner.scanner import run_scan
 from ping_tool.ping import ping_host
 from whois_tool.whois_lookup import whois_lookup as whois_service
 from dns_tool.dns_lookup import dns_lookup as dns_service
@@ -10,9 +16,146 @@ from subdomain_finder.subfinder import find_subdomains as subdomain_service
 from unified_scanner.unified import unified_scan
 from attack_surface_mapper.asm import run_attack_surface
 
-import os
 
 app = Flask(__name__)
+
+
+# ---------------------------------------------------------------
+# Tool registry – drives the sidebar, dashboard and page headers
+# ---------------------------------------------------------------
+
+TOOLS = [
+    {
+        "endpoint": "unified", "path": "/unified", "icon": "layers",
+        "name": "Unified Scanner", "category": "Orchestration",
+        "desc": "Run several modules against one target and get a single consolidated report.",
+        "level": "Advanced", "time": "Varies",
+        "keywords": "unified all automation combined report",
+    },
+    {
+        "endpoint": "portscan", "path": "/portscan", "icon": "radar",
+        "name": "Port Scanner", "category": "Network",
+        "desc": "Find open TCP ports, identify services and grab HTTP banners.",
+        "level": "Basic", "time": "15–20 s",
+        "keywords": "port tcp banner services network",
+    },
+    {
+        "endpoint": "ping", "path": "/ping", "icon": "activity",
+        "name": "Ping Analyzer", "category": "Network",
+        "desc": "Check reachability and measure TCP round-trip latency and jitter.",
+        "level": "Basic", "time": "< 5 s",
+        "keywords": "ping latency reachability rtt jitter network",
+    },
+    {
+        "endpoint": "geolocation", "path": "/geo", "icon": "globe",
+        "name": "IP Geolocation", "category": "Intelligence",
+        "desc": "Locate an IP address or domain: country, city, ISP, organisation and timezone.",
+        "level": "Basic", "time": "< 3 s",
+        "keywords": "geo ip location isp country",
+    },
+    {
+        "endpoint": "whois_look", "path": "/whois", "icon": "file",
+        "name": "WHOIS Lookup", "category": "Intelligence",
+        "desc": "Registrar, registration dates, contacts and name servers for a domain.",
+        "level": "Basic", "time": "< 3 s",
+        "keywords": "whois registrar domain registration",
+    },
+    {
+        "endpoint": "dns_look", "path": "/dns", "icon": "server",
+        "name": "DNS Enumeration", "category": "Intelligence",
+        "desc": "Collect A, AAAA, MX, NS, TXT, CNAME and SOA records.",
+        "level": "Intermediate", "time": "< 5 s",
+        "keywords": "dns records mx ns txt a aaaa soa cname",
+    },
+    {
+        "endpoint": "subdomain", "path": "/subdomain", "icon": "branch",
+        "name": "Subdomain Finder", "category": "Discovery",
+        "desc": "Discover subdomains from CT logs and passive DNS, then verify which are live.",
+        "level": "Intermediate", "time": "10–30 s",
+        "keywords": "subdomain enumeration crt.sh assets discovery",
+    },
+    {
+        "endpoint": "ssl_look", "path": "/ssl", "icon": "lock",
+        "name": "SSL Inspector", "category": "Web Security",
+        "desc": "Inspect the TLS certificate: issuer, validity window, SANs and protocol.",
+        "level": "Basic", "time": "< 5 s",
+        "keywords": "ssl tls certificate https",
+    },
+    {
+        "endpoint": "security_headers", "path": "/headers", "icon": "shield",
+        "name": "Security Headers", "category": "Web Security",
+        "desc": "Grade a site's HTTP security headers and flag missing protections.",
+        "level": "Intermediate", "time": "< 5 s",
+        "keywords": "http security headers csp hsts web",
+    },
+]
+
+TOOLS_BY_ENDPOINT = {tool["endpoint"]: tool for tool in TOOLS}
+
+
+@app.context_processor
+def inject_tools():
+    return {
+        "TOOLS": TOOLS,
+        "current_tool": TOOLS_BY_ENDPOINT.get(request.endpoint),
+    }
+
+
+@app.template_filter("as_set")
+def as_set(values):
+    """Turn a list into a set for fast membership checks in templates."""
+    return set(values or [])
+
+
+def clean_target(value):
+    """
+    Reduce whatever the user typed to a bare host name or IP.
+
+    Accepts things people paste in practice, e.g.
+    "https://www.example.com/path?q=1", "Example.com:443", "github.com."
+    """
+    value = (value or "").strip()
+
+    if not value:
+        return ""
+
+    if "://" not in value:
+        value = "//" + value  # let urlsplit treat it as a network location
+
+    try:
+        host = urlsplit(value).hostname or ""
+    except ValueError:
+        host = ""
+
+    return host.strip().lower().rstrip(".")
+
+
+IPV4 = re.compile(r"^(?:\d{1,3}\.){3}\d{1,3}$")
+
+
+def resolve_to_ip(target):
+    """Return target if it is an IPv4 address, otherwise resolve it."""
+    if not target or IPV4.match(target):
+        return target
+    try:
+        return socket.gethostbyname(target)
+    except socket.gaierror:
+        raise ValueError(f"Unable to resolve '{target}' to an IP address.")
+
+
+def error_page(message, status=200):
+    return render_template("error.html", message=message), status
+
+
+def friendly(e):
+    """Return the exception text, or a fallback if it is empty."""
+    text = str(e).strip()
+    return text or "An unexpected error occurred."
+
+
+# ---------------------------------------------------------------
+# Routes
+# ---------------------------------------------------------------
 
 @app.route("/")
 def index():
@@ -26,30 +169,23 @@ def portscan():
 
         try:
 
-            hostname = request.form["hostname"].strip()
-            start_port = int(request.form["start_port"])
-            end_port = int(request.form["end_port"])
+            hostname = clean_target(request.form.get("hostname"))
 
             if not hostname:
                 raise ValueError("Please enter a valid hostname.")
 
-            report = run_scan(
-                hostname,
-                start_port,
-                end_port
-            )
+            try:
+                start_port = int(request.form.get("start_port", ""))
+                end_port = int(request.form.get("end_port", ""))
+            except ValueError:
+                raise ValueError("Start and end ports must be whole numbers between 1 and 65535.")
 
-            return render_template(
-                "result.html",
-                report=report
-            )
+            report = run_scan(hostname, start_port, end_port)
+
+            return render_template("result.html", report=report)
 
         except Exception as e:
-
-            return render_template(
-                "error.html",
-                message=str(e)
-            )
+            return error_page(friendly(e))
 
     return render_template("portscan.html")
 
@@ -61,33 +197,20 @@ def ping():
 
         try:
 
-            hostname = request.form["hostname"].strip()
+            hostname = clean_target(request.form.get("hostname"))
 
             if not hostname:
                 raise ValueError("Please enter a valid hostname or IP address.")
 
             report = ping_host(hostname)
 
-            return render_template(
-                "ping_result.html",
-                report=report
-            )
+            return render_template("ping_result.html", report=report)
 
-        except ValueError as e:
-
-            return render_template(
-                "error.html",
-                message=str(e)
-            )
-
-        except Exception:
-
-            return render_template(
-                "error.html",
-                message="Unable to ping the target. Please verify the hostname and try again."
-            )
+        except Exception as e:
+            return error_page(friendly(e))
 
     return render_template("ping.html")
+
 
 @app.route("/geo", methods=["GET", "POST"])
 def geolocation():
@@ -96,33 +219,21 @@ def geolocation():
 
         try:
 
-            ip = request.form["ip"].strip()
+            ip = resolve_to_ip(clean_target(request.form.get("ip")))
 
             if not ip:
                 raise ValueError("Please enter a valid IP address.")
 
             report = geo_service(ip)
 
-            return render_template(
-                "geolocation_result.html",
-                report=report
-            )
+            return render_template("geolocation_result.html", report=report)
 
-        except ValueError as e:
-
-            return render_template(
-                "error.html",
-                message=str(e)
-            )
-
-        except Exception:
-
-            return render_template(
-                "error.html",
-                message="Unable to retrieve geolocation information."
-            )
+        except Exception as e:
+            return error_page(friendly(e))
 
     return render_template("geolocation.html")
+
+
 @app.route("/subdomain", methods=["GET", "POST"])
 def subdomain():
 
@@ -130,33 +241,20 @@ def subdomain():
 
         try:
 
-            domain = request.form["domain"].strip()
+            domain = clean_target(request.form.get("domain"))
 
             if not domain:
                 raise ValueError("Please enter a valid domain.")
 
             report = subdomain_service(domain)
 
-            return render_template(
-                "subdomain_result.html",
-                report=report
-            )
+            return render_template("subdomain_result.html", report=report)
 
-        except ValueError as e:
-
-            return render_template(
-                "error.html",
-                message=str(e)
-            )
-
-        except Exception:
-
-            return render_template(
-                "error.html",
-                message="Unable to enumerate subdomains for the specified domain."
-            )
+        except Exception as e:
+            return error_page(friendly(e))
 
     return render_template("subdomain.html")
+
 
 @app.route("/whois", methods=["GET", "POST"])
 def whois_look():
@@ -165,33 +263,20 @@ def whois_look():
 
         try:
 
-            domain = request.form["domain"].strip()
+            domain = clean_target(request.form.get("domain"))
 
             if not domain:
                 raise ValueError("Please enter a valid domain.")
 
             report = whois_service(domain)
 
-            return render_template(
-                "whois_result.html",
-                report=report
-            )
+            return render_template("whois_result.html", report=report)
 
-        except ValueError as e:
-
-            return render_template(
-                "error.html",
-                message=str(e)
-            )
-
-        except Exception:
-
-            return render_template(
-                "error.html",
-                message="WHOIS lookup failed. Registrar information could not be retrieved."
-            )
+        except Exception as e:
+            return error_page(friendly(e))
 
     return render_template("whois_index.html")
+
 
 @app.route("/dns", methods=["GET", "POST"])
 def dns_look():
@@ -200,33 +285,21 @@ def dns_look():
 
         try:
 
-            domain = request.form["domain"].strip()
+            domain = clean_target(request.form.get("domain"))
 
             if not domain:
                 raise ValueError("Please enter a valid domain.")
 
             report = dns_service(domain)
 
-            return render_template(
-                "dns_result.html",
-                report=report
-            )
+            return render_template("dns_result.html", report=report)
 
-        except ValueError as e:
-
-            return render_template(
-                "error.html",
-                message=str(e)
-            )
-
-        except Exception:
-
-            return render_template(
-                "error.html",
-                message="DNS lookup failed. The domain may not exist or DNS servers are unreachable."
-            )
+        except Exception as e:
+            return error_page(friendly(e))
 
     return render_template("dns_index.html")
+
+
 @app.route("/ssl", methods=["GET", "POST"])
 def ssl_look():
 
@@ -234,7 +307,7 @@ def ssl_look():
 
         try:
 
-            domain = request.form["domain"].strip()
+            domain = clean_target(request.form.get("domain"))
 
             if not domain:
                 raise ValueError("Please enter a valid domain.")
@@ -242,33 +315,17 @@ def ssl_look():
             report = ssl_service(domain)
 
             if isinstance(report, dict) and "error" in report:
-                return render_template(
-                    "error.html",
-                    message=report["error"]
-                )
+                return error_page(report["error"])
 
-            return render_template(
-                "ssl_result.html",
-                report=report
-            )
-
-        except ValueError as e:
-
-            return render_template(
-                "error.html",
-                message=str(e)
-            )
+            return render_template("ssl_result.html", report=report)
 
         except Exception as e:
-
             print(f"[SSL ERROR] {e}")
-
-            return render_template(
-                "error.html",
-                message=f"SSL inspection failed: {e}"
-            )
+            return error_page(friendly(e))
 
     return render_template("ssl_index.html")
+
+
 @app.route("/headers", methods=["GET", "POST"])
 def security_headers():
 
@@ -276,7 +333,7 @@ def security_headers():
 
         try:
 
-            domain = request.form["domain"].strip()
+            domain = clean_target(request.form.get("domain"))
 
             if not domain:
                 raise ValueError("Please enter a valid domain.")
@@ -284,33 +341,17 @@ def security_headers():
             report = headers_service(domain)
 
             if isinstance(report, dict) and "error" in report:
-                return render_template(
-                    "error.html",
-                    message=report["error"]
-                )
+                return error_page(report["error"])
 
-            return render_template(
-                "headers_result.html",
-                report=report
-            )
-
-        except ValueError as e:
-
-            return render_template(
-                "error.html",
-                message=str(e)
-            )
+            return render_template("headers_result.html", report=report)
 
         except Exception as e:
-
             print(f"[HEADERS ERROR] {e}")
-
-            return render_template(
-                "error.html",
-                message=f"Security Header Analysis failed: {e}"
-            )
+            return error_page(friendly(e))
 
     return render_template("headers_index.html")
+
+
 @app.route("/unified", methods=["GET", "POST"])
 def unified():
 
@@ -318,137 +359,87 @@ def unified():
 
         try:
 
-            target = request.form["target"].strip()
-
+            target = clean_target(request.form.get("target"))
             modules = request.form.getlist("modules")
+            start_port = request.form.get("start_port", "").strip() or "1"
+            end_port = request.form.get("end_port", "").strip() or "1000"
 
-            start_port = request.form["start_port"]
+            if not target:
+                raise ValueError("Please enter a target domain or hostname.")
 
-            end_port = request.form["end_port"]
+            if not modules:
+                raise ValueError("Select at least one module to run.")
 
-            report = unified_scan(
+            report = unified_scan(target, modules, start_port, end_port)
 
-                target,
-
-                modules,
-
-                start_port,
-
-                end_port
-
-            )
-
-            return render_template(
-
-                "unified_result.html",
-
-                report=report
-
-            )
+            return render_template("unified_result.html", report=report)
 
         except Exception as e:
-
-            return render_template(
-
-                "error.html",
-
-                message=str(e)
-
-            )
+            return error_page(friendly(e))
 
     return render_template("unified_index.html")
+
+
+ASM_PROFILES = {
+    "quick": ["ping", "dns", "whois", "ssl", "headers"],
+    "standard": ["ping", "dns", "whois", "ssl", "headers", "geo", "subdomains", "technology", "ports"],
+    "deep": ["ping", "dns", "whois", "ssl", "headers", "geo", "subdomains", "technology", "ports"],
+}
+
+
 @app.route("/attack-surface", methods=["GET", "POST"])
 def attack_surface():
 
     if request.method == "POST":
 
-        domain = request.form.get("domain")
+        try:
 
-        profile=request.form["profile"]
-        if profile=="quick":
+            domain = clean_target(request.form.get("domain"))
 
-            modules=[
+            if not domain:
+                raise ValueError("Please enter a valid domain.")
 
-                "ping",
+            profile = request.form.get("profile", "quick")
+            modules = ASM_PROFILES.get(profile, ASM_PROFILES["deep"])
 
-                "dns",
+            report = run_attack_surface(domain, modules)
 
-                "whois",
+            return render_template("attack_surface_result.html", report=report)
 
-                "ssl",
-
-                "headers"
-
-            ]
-
-        elif profile=="standard":
-
-            modules=[
-
-                "ping",
-
-                "dns",
-
-                "whois",
-
-                "ssl",
-
-                "headers",
-
-                "geo",
-
-                "subdomains",
-
-                "technology",
-                   
-                "ports"
-                
-
-            ]
-
-        else:
-
-            modules=[
-
-                "ping",
-
-                "dns",
-
-                "whois",
-
-                "ssl",
-
-                "headers",
-
-                "geo",
-
-                "subdomains",
-
-                "technology",
-
-                "ports"
-
-            ]
-
-        report = run_attack_surface(domain, modules)
-
-        return render_template(
-            "attack_surface_result.html",
-            report=report
-        )
+        except Exception as e:
+            return error_page(friendly(e))
 
     return render_template("attack_surface.html")
+
+
+@app.route("/favicon.ico")
+def favicon():
+    # Browsers request /favicon.ico at the site root regardless of <link> tags.
+    return send_from_directory(
+        os.path.join(app.root_path, "static", "images"),
+        "favicon.ico",
+        mimetype="image/vnd.microsoft.icon",
+    )
+
+
 @app.route("/test-error")
 def test_error():
+    return render_template("error.html", message="Unable to resolve the target host.")
 
-    return render_template(
-        "error.html",
-        message="Unable to resolve the target host."
-    )
+
+@app.errorhandler(404)
+def not_found(_):
+    return error_page("The page you requested does not exist.", 404)
+
+
+@app.errorhandler(500)
+def server_error(_):
+    return error_page("Something went wrong on the server. Please try again.", 500)
+
 
 if __name__ == "__main__":
     app.run(
-        host="0.0.0.0",
+        host=os.environ.get("HOST", "127.0.0.1"),
         port=int(os.environ.get("PORT", 4000)),
-        debug=True
+        debug=os.environ.get("FLASK_DEBUG", "0") == "1",
     )

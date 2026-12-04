@@ -1,267 +1,68 @@
-```html
 {% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
 
-{% block title %}
-Security Headers Report
-{% endblock %}
-
-{% block page_title %}
-Security Headers Analyzer
-{% endblock %}
-
-{% block subtitle %}
-HTTP Response Security Assessment
-{% endblock %}
+{% block title %}Security Headers · {{ report.domain }}{% endblock %}
 
 {% block content %}
 
-<div class="result-header">
+{% set tone = "ok" if report.grade in ["A", "A+", "B"] else ("warn" if report.grade in ["C", "D"] else "bad") %}
+{% set pct = (report.score / report.total * 100) | round | int %}
 
-    <h1>Security Headers Report</h1>
+{% set descriptions = {
+    "Strict-Transport-Security": "Forces browsers to use HTTPS for future visits.",
+    "Content-Security-Policy": "Restricts which scripts, styles and resources may load — main XSS defence.",
+    "X-Frame-Options": "Prevents the page being framed (clickjacking).",
+    "X-Content-Type-Options": "Stops MIME-type sniffing.",
+    "Referrer-Policy": "Controls how much referrer information is sent.",
+    "Permissions-Policy": "Limits access to browser features such as camera and geolocation.",
+    "Cross-Origin-Opener-Policy": "Isolates the browsing context from cross-origin windows.",
+    "Cross-Origin-Embedder-Policy": "Requires cross-origin resources to opt in to being embedded.",
+    "Cross-Origin-Resource-Policy": "Controls which origins can load this resource.",
+    "X-XSS-Protection": "Legacy XSS filter header for older browsers.",
+} %}
 
-    <p>
+{{ ui.report_header(current_tool, report.domain, "headers_report.json", ["HTTP " ~ report.status_code, report.url]) }}
 
-        HTTP response headers have been analyzed to evaluate the
-        security posture of the target web application.
+<div class="grid-2">
 
-    </p>
-
-</div>
-
-
-<div class="summary-grid">
-
-    <div class="summary-card">
-
-        <h3>Target</h3>
-
-        <p>{{ report.domain }}</p>
-
+    <div class="result-card" style="margin-top:0">
+        <h2>{{ ui.icon("shield") }} Security grade</h2>
+        <div class="score-block">
+            <div class="grade {{ tone }}">{{ report.grade }}</div>
+            <div style="flex:1">
+                <div class="big">{{ report.score }}<span style="color:var(--faint)"> / {{ report.total }}</span></div>
+                <div class="meter {{ tone }}"><span style="width: {{ pct }}%"></span></div>
+                <p class="field-hint" style="margin-top:10px">{{ pct }}% of recommended security headers present.</p>
+            </div>
+        </div>
     </div>
 
-    <div class="summary-card">
-
-        <h3>Security Score</h3>
-
-        <p>{{ report.score }}/{{ report.total }}</p>
-
-    </div>
-
-    <div class="summary-card">
-
-        <h3>Grade</h3>
-
-        {% if report.grade in ["A","A+","B"] %}
-
-            <span class="badge-success">
-
-                {{ report.grade }}
-
-            </span>
-
-        {% elif report.grade == "C" %}
-
-            <span class="badge-warning">
-
-                {{ report.grade }}
-
-            </span>
-
-        {% else %}
-
-            <span class="badge-danger">
-
-                {{ report.grade }}
-
-            </span>
-
-        {% endif %}
-
-    </div>
-
-    <div class="summary-card">
-
-        <h3>Status Code</h3>
-
-        <p>{{ report.status_code }}</p>
-
-    </div>
-
-    <div class="summary-card">
-
-        <h3>Web Server</h3>
-
-        <p>{{ report.server }}</p>
-
+    <div class="result-card" style="margin-top:0">
+        <h2>{{ ui.icon("server") }} Response</h2>
+        <table class="kv">
+            {{ ui.kv("Final URL", report.url) }}
+            {{ ui.kv("Status code", report.status_code) }}
+            {{ ui.kv("Server", report.server) }}
+            {{ ui.kv("Missing headers", report.total - report.score) }}
+        </table>
     </div>
 
 </div>
-
-
 
 <div class="result-card">
-
-    <h2>Security Header Analysis</h2>
-
-    <table class="result-table">
-
-        <thead>
-
-        <tr>
-
-            <th>Header</th>
-
-            <th>Status</th>
-
-            <th>Value</th>
-
-        </tr>
-
-        </thead>
-
-        <tbody>
-
-        {% for header,value in report.headers.items() %}
-
-        <tr>
-
-            <td>
-
-                <strong>{{ header }}</strong>
-
-            </td>
-
-            <td>
-
-                {% if value %}
-
-                    <span class="badge-success">
-
-                        Present
-
-                    </span>
-
-                {% else %}
-
-                    <span class="badge-danger">
-
-                        Missing
-
-                    </span>
-
-                {% endif %}
-
-            </td>
-
-            <td>
-
-                {% if value %}
-
-                    <code>{{ value }}</code>
-
-                {% else %}
-
-                    Not Configured
-
-                {% endif %}
-
-            </td>
-
-        </tr>
-
-        {% endfor %}
-
-        </tbody>
-
-    </table>
-
+    <h2>{{ ui.icon("check") }} Header checks</h2>
+    {% for header, value in report.headers.items() %}
+    <div class="check-row {{ 'pass' if value else 'fail' }}">
+        <span class="state">{{ ui.icon("check" if value else "x") }}</span>
+        <div>
+            <div class="name">{{ header }}</div>
+            <div class="field-hint">{{ descriptions.get(header, "") }}</div>
+        </div>
+        <div class="val">{{ value if value else "Missing" }}</div>
+    </div>
+    {% endfor %}
 </div>
 
-
-
-<div class="result-card">
-
-    <h2>Assessment Summary</h2>
-
-    <p>
-
-        Missing security headers may increase exposure to attacks such
-        as clickjacking, MIME sniffing, XSS and insecure transport.
-        Review missing headers and implement them where applicable.
-
-    </p>
-
-</div>
-
-
-
-<div class="result-buttons">
-
-
-    <a href="/headers" class="primary-btn">
-
-        Analyze Another Website
-
-    </a>
-
-    <a href="/" class="primary-btn">
-
-        Dashboard
-
-    </a>
-
-    <button class="primary-btn"
-            onclick="downloadReport()">
-
-        Download JSON
-
-    </button>
-
-</div>
-
-
-
-<script type="application/json" id="report-data">
-
-{{ report | tojson }}
-
-</script>
-
-<script>
-
-function downloadReport(){
-
-    const raw=document.getElementById("report-data").textContent;
-
-    const data=JSON.parse(raw);
-
-    const blob=new Blob(
-
-        [JSON.stringify(data,null,2)],
-
-        {type:"application/json"}
-
-    );
-
-    const url=URL.createObjectURL(blob);
-
-    const a=document.createElement("a");
-
-    a.href=url;
-
-    a.download="headers_report.json";
-
-    document.body.appendChild(a);
-
-    a.click();
-
-    document.body.removeChild(a);
-
-    URL.revokeObjectURL(url);
-
-}
-
-</script>
+{{ ui.report_json(report) }}
 
 {% endblock %}
-```

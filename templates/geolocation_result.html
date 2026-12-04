@@ -1,216 +1,54 @@
-```html
 {% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
 
-{% block title %}
-IP Geolocation Report
-{% endblock %}
-
-{% block page_title %}
-IP Geolocation
-{% endblock %}
-
-{% block subtitle %}
-Location Intelligence & Network Information
-{% endblock %}
+{% block title %}Geolocation · {{ report.ip }}{% endblock %}
 
 {% block content %}
 
-<div class="result-header">
-
-    <h1>IP Geolocation Report</h1>
-
-    <p>
-
-        Geographic and network information has been collected for the
-        target IP address. This information assists during
-        reconnaissance and infrastructure profiling.
-
-    </p>
-
-</div>
-
+{{ ui.report_header(current_tool, report.ip, "geolocation_report.json", ["Source: ip-api.com"]) }}
 
 <div class="summary-grid">
+    {{ ui.stat("Country", report.country, small=True) }}
+    {{ ui.stat("Region", report.region, small=True) }}
+    {{ ui.stat("City", report.city, small=True) }}
+    {{ ui.stat("Timezone", report.timezone, small=True) }}
+</div>
 
-    <div class="summary-card">
+<div class="grid-2" style="margin-top:20px">
 
-        <h3>IP Address</h3>
-
-        <p>{{ report.ip }}</p>
-
+    <div class="result-card">
+        <h2>{{ ui.icon("server") }} Network ownership</h2>
+        <table class="kv">
+            {{ ui.kv("IP address", report.ip) }}
+            {{ ui.kv("ISP", report.isp) }}
+            {{ ui.kv("Organisation", report.org) }}
+            {{ ui.kv("Postal code", report.zip) }}
+        </table>
     </div>
 
-    <div class="summary-card">
-
-        <h3>Country</h3>
-
-        <p>{{ report.country }}</p>
-
-    </div>
-
-    <div class="summary-card">
-
-        <h3>Region</h3>
-
-        <p>{{ report.region }}</p>
-
-    </div>
-
-    <div class="summary-card">
-
-        <h3>City</h3>
-
-        <p>{{ report.city }}</p>
-
+    <div class="result-card">
+        <h2>{{ ui.icon("map") }} Coordinates</h2>
+        <table class="kv">
+            {{ ui.kv("Latitude", report.latitude) }}
+            {{ ui.kv("Longitude", report.longitude) }}
+            {{ ui.kv("Location", [report.city, report.region, report.country] | reject("equalto", "N/A") | join(", ")) }}
+        </table>
+        {% if report.latitude != "N/A" %}
+        <div class="form-actions" style="margin-top:18px">
+            <a class="btn btn-ghost" target="_blank" rel="noopener"
+               href="https://www.openstreetmap.org/?mlat={{ report.latitude }}&mlon={{ report.longitude }}#map=10/{{ report.latitude }}/{{ report.longitude }}">
+                {{ ui.icon("external") }} Open in OpenStreetMap
+            </a>
+        </div>
+        {% endif %}
     </div>
 
 </div>
 
-
-
-<div class="result-card">
-
-    <h2>Location Details</h2>
-
-    <table class="result-table">
-
-        <tr>
-
-            <td>Internet Service Provider</td>
-
-            <td>{{ report.isp }}</td>
-
-        </tr>
-
-        <tr>
-
-            <td>Organization</td>
-
-            <td>{{ report.org }}</td>
-
-        </tr>
-
-        <tr>
-
-            <td>ZIP / Postal Code</td>
-
-            <td>{{ report.zip }}</td>
-
-        </tr>
-
-        <tr>
-
-            <td>Timezone</td>
-
-            <td>{{ report.timezone }}</td>
-
-        </tr>
-
-        <tr>
-
-            <td>Latitude</td>
-
-            <td>{{ report.latitude }}</td>
-
-        </tr>
-
-        <tr>
-
-            <td>Longitude</td>
-
-            <td>{{ report.longitude }}</td>
-
-        </tr>
-
-    </table>
-
-</div>
-
-
-
-<div class="result-card">
-
-    <h2>Reconnaissance Summary</h2>
-
-    <p>
-
-        Geolocation data helps identify the approximate geographic
-        location of network infrastructure. Combined with WHOIS,
-        DNS Enumeration and Port Scanning, it provides valuable
-        context during external reconnaissance.
-
-    </p>
-
-</div>
-
-
-
-<div class="result-buttons">
-
-    <a href="/geolocation" class="primary-btn">
-
-        Lookup Another IP
-
-    </a>
-
-    <a href="/" class="primary-btn">
-
-        Dashboard
-
-    </a>
-
-    <button class="primary-btn"
-            onclick="downloadReport()">
-
-        Download JSON
-
-    </button>
-
-</div>
-
-
-
-<script type="application/json" id="report-data">
-
-{{ report | tojson }}
-
-</script>
-
-<script>
-
-function downloadReport(){
-
-    const raw=document.getElementById("report-data").textContent;
-
-    const data=JSON.parse(raw);
-
-    const blob=new Blob(
-
-        [JSON.stringify(data,null,2)],
-
-        {type:"application/json"}
-
-    );
-
-    const url=URL.createObjectURL(blob);
-
-    const a=document.createElement("a");
-
-    a.href=url;
-
-    a.download="geolocation_report.json";
-
-    document.body.appendChild(a);
-
-    a.click();
-
-    document.body.removeChild(a);
-
-    URL.revokeObjectURL(url);
-
-}
-
-</script>
+<p class="field-hint" style="margin-top:16px">
+    IP geolocation is approximate and usually reflects the network operator's registered location, not a device's physical position.
+</p>
+
+{{ ui.report_json(report) }}
 
 {% endblock %}
-```

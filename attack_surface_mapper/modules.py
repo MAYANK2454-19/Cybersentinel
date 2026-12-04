@@ -80,12 +80,17 @@ def execute_modules(domain, selected):
 
         if "geo" in selected:
 
-            ip = socket.gethostbyname(domain)
+            def locate(target):
+                try:
+                    ip = socket.gethostbyname(target)
+                except socket.gaierror:
+                    raise Exception("Unable to resolve the target to an IP address.")
+                return ip_lookup(ip)
 
             jobs[
                 executor.submit(
-                    ip_lookup,
-                    ip
+                    locate,
+                    domain
                 )
             ] = "geo"
         if "technology" in selected:

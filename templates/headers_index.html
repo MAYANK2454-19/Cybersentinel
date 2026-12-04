@@ -1,67 +1,20 @@
 {% extends "base.html" %}
-
-{% block title %}Security Headers{% endblock %}
+{% import "_macros.html" as ui with context %}
 
 {% block content %}
 
+{{ ui.page_head(current_tool) }}
+
 <div class="tool-container">
 
-    <div class="tool-header">
-
-        <h1>Security Header Analyzer</h1>
-
-        <p>
-            Evaluate HTTP security headers and identify missing protections.
-        </p>
-
+    <div class="card">
+        <form class="tool-form" action="/headers" method="POST" data-scan data-scan-label="Analysing HTTP headers">
+            {{ ui.target_input("domain", "Domain name", "example.com", hint="Fetches https://<domain> (following redirects) and checks ten security headers.", icon_name="shield") }}
+            {{ ui.submit("Analyse headers") }}
+        </form>
     </div>
 
-    <div class="tool-info">
-
-        <h3>Capabilities</h3>
-
-        <ul>
-
-            <li>Security Header Detection</li>
-
-            <li>Risk Scoring</li>
-
-            <li>Missing Header Identification</li>
-
-            <li>HTTP Response Analysis</li>
-
-        </ul>
-
-    </div>
-
-    <form class="tool-form" action="/headers" method="POST">
-
-        <label>Website URL</label>
-
-        <input
-            class="tool-input"
-            type="text"
-            name="domain"
-            placeholder="https://example.com"
-            required>
-
-        <button class="primary-btn">
-
-            Analyze Headers
-
-        </button>
-
-    </form>
-
-    <div class="tool-actions">
-
-        <a href="/" class="secondary-btn">
-
-            ← Back to Dashboard
-
-        </a>
-
-    </div>
+    {{ ui.info_panel(['Strict-Transport-Security, CSP, X-Frame-Options', 'X-Content-Type-Options, Referrer-Policy, Permissions-Policy', 'Cross-Origin Opener / Embedder / Resource policies', 'Overall score and A–F grade'], samples=['github.com', 'example.com', 'mozilla.org'], tool=current_tool) }}
 
 </div>
 

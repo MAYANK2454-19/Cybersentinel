@@ -1,248 +1,85 @@
-```html
 {% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
 
-{% block title %}
-SSL Report
-{% endblock %}
-
-{% block page_title %}
-SSL Inspector
-{% endblock %}
-
-{% block subtitle %}
-TLS Certificate Analysis
-{% endblock %}
+{% block title %}SSL · {{ report.domain }}{% endblock %}
 
 {% block content %}
 
-<div class="result-header">
+{% set days = report.days_remaining %}
+{% set trusted = report.verified is not defined or report.verified %}
+{% set tone = "ok" if days > 30 else ("warn" if days > 0 else "bad") %}
+{% set state = "Valid" if days > 30 else ("Expiring soon" if days > 0 else "Expired") %}
 
-    <h1>SSL Certificate Report</h1>
+{{ ui.report_header(current_tool, report.domain, "ssl_report.json", ["Port 443"]) }}
 
-    <p>
-
-        TLS certificate inspection completed successfully.
-        Review certificate validity, issuer information,
-        encryption details and Subject Alternative Names.
-
-    </p>
-
+{% if not trusted %}
+<div class="module-error" style="margin-bottom:16px">
+    {{ ui.icon("alert") }}
+    <span><strong>Certificate is not trusted:</strong> {{ report.verify_error }}. Browsers will show a security warning for this site. Details below are from the presented certificate.</span>
 </div>
+{% endif %}
 
 <div class="summary-grid">
+    {{ ui.stat("Trust", "Trusted" if trusted else "Untrusted", "ok" if trusted else "bad") }}
+    {{ ui.stat("Certificate", state, tone) }}
+    {{ ui.stat("Days remaining", days, tone) }}
+    {{ ui.stat("TLS version", report.tls_version, "ok" if report.tls_version in ["TLSv1.3", "TLSv1.2"] else "warn") }}
+    {{ ui.stat("Issuer", report.issuer, small=True) }}
+</div>
 
-    <div class="summary-card">
+<div class="grid-2" style="margin-top:20px">
 
-        <h3>Domain</h3>
-
-        <p>{{ report.domain }}</p>
-
+    <div class="result-card">
+        <h2>{{ ui.icon("lock") }} Certificate details</h2>
+        <table class="kv">
+            {{ ui.kv("Subject (CN)", report.subject) }}
+            {{ ui.kv("Issuer (CN)", report.issuer) }}
+            {{ ui.kv("Issuer organisation", report.issuer_org) }}
+            {{ ui.kv("Chain verification", "Passed" if trusted else report.verify_error) }}
+            {{ ui.kv("Valid from", report.valid_from) }}
+            {{ ui.kv("Valid until", report.valid_until) }}
+            {{ ui.kv("Protocol", report.tls_version) }}
+        </table>
     </div>
 
-    <div class="summary-card">
-
-        <h3>TLS Version</h3>
-
-        <p>{{ report.tls_version }}</p>
-
-    </div>
-
-    <div class="summary-card">
-
-        <h3>Issuer</h3>
-
-        <p>{{ report.issuer }}</p>
-
-    </div>
-
-    <div class="summary-card">
-
-        <h3>Certificate Status</h3>
-
-        {% if report.days_remaining > 30 %}
-
-            <span class="badge-success">
-
-                Valid
-
-            </span>
-
-        {% elif report.days_remaining > 0 %}
-
-            <span class="badge-warning">
-
-                Expiring Soon
-
-            </span>
-
-        {% else %}
-
-            <span class="badge-danger">
-
-                Expired
-
-            </span>
-
-        {% endif %}
-
-    </div>
-
-    <div class="summary-card">
-
-        <h3>Days Remaining</h3>
-
-        <p>{{ report.days_remaining }}</p>
-
+    <div class="result-card">
+        <h2>{{ ui.icon("clock") }} Validity</h2>
+        {% set pct = [[days / 90 * 100, 0] | max, 100] | min %}
+        <div class="score-block">
+            <div style="flex:1">
+                <div class="big" style="color: var(--{{ tone }})">{{ days }} days</div>
+                <div class="meter {{ tone }}"><span style="width: {{ pct | round(1) }}%"></span></div>
+                <p class="field-hint" style="margin-top:12px">
+                    {% if days > 30 %}
+                    Certificate is valid. Most CAs now issue certificates for 90 days or less, so renewals are frequent.
+                    {% elif days > 0 %}
+                    Certificate expires within 30 days — renewal should be scheduled.
+                    {% else %}
+                    Certificate has expired. Browsers will show a security warning.
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+        <dl class="meta-list" style="margin-top:18px">
+            <dt>Issued</dt><dd>{{ report.valid_from }}</dd>
+            <dt>Expires</dt><dd>{{ report.valid_until }}</dd>
+        </dl>
     </div>
 
 </div>
-
 
 <div class="result-card">
-
-    <h2>Certificate Details</h2>
-
-    <table class="result-table">
-
-        <tr>
-
-            <td>Subject</td>
-
-            <td>{{ report.subject }}</td>
-
-        </tr>
-
-        <tr>
-
-            <td>Issuer</td>
-
-            <td>{{ report.issuer }}</td>
-
-        </tr>
-
-        <tr>
-
-            <td>Valid From</td>
-
-            <td>{{ report.valid_from }}</td>
-
-        </tr>
-
-        <tr>
-
-            <td>Valid Until</td>
-
-            <td>{{ report.valid_until }}</td>
-
-        </tr>
-
-        <tr>
-
-            <td>Days Remaining</td>
-
-            <td>{{ report.days_remaining }}</td>
-
-        </tr>
-
-        <tr>
-
-            <td>TLS Version</td>
-
-            <td>{{ report.tls_version }}</td>
-
-        </tr>
-
-    </table>
-
-</div>
-
-
-<div class="result-card">
-
-    <h2>Subject Alternative Names</h2>
-
-    <div class="san-container">
-
-        {% for item in report.san %}
-
-            <span class="san-tag">
-
-                {{ item }}
-
-            </span>
-
-        {% endfor %}
-
+    <h2>{{ ui.icon("globe") }} Subject Alternative Names <span class="count">{{ report.san | length }}</span></h2>
+    <p class="card-sub">Hostnames this certificate is valid for.</p>
+    {% if report.san %}
+    <div class="tag-cloud">
+        {% for item in report.san %}<span class="tag">{{ item }}</span>{% endfor %}
     </div>
-
+    {% else %}
+    <p class="empty">No SAN entries present.</p>
+    {% endif %}
 </div>
 
-
-<div class="result-buttons">
-
-    <a href="/ssl" class="primary-btn">
-
-        Run Another Analysis
-
-    </a>
-
-    <a href="/" class="primary-btn">
-
-        Dashboard
-
-    </a>
-
-    <button class="primary-btn"
-            onclick="downloadReport()">
-
-        Download JSON
-
-    </button>
-
-</div>
-
-
-<script type="application/json" id="report-data">
-
-{{ report | tojson }}
-
-</script>
-
-<script>
-
-function downloadReport(){
-
-    const raw=document.getElementById("report-data").textContent;
-
-    const data=JSON.parse(raw);
-
-    const blob=new Blob(
-
-        [JSON.stringify(data,null,2)],
-
-        {type:"application/json"}
-
-    );
-
-    const url=URL.createObjectURL(blob);
-
-    const a=document.createElement("a");
-
-    a.href=url;
-
-    a.download="ssl_report.json";
-
-    document.body.appendChild(a);
-
-    a.click();
-
-    document.body.removeChild(a);
-
-    URL.revokeObjectURL(url);
-
-}
-
-</script>
+{{ ui.report_json(report) }}
 
 {% endblock %}
-```

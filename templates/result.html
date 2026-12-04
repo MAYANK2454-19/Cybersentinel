@@ -1,236 +1,69 @@
-```html
 {% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
 
-{% block title %}
-Port Scan Report
-{% endblock %}
-
-{% block page_title %}
-Port Scanner
-{% endblock %}
-
-{% block subtitle %}
-Network Reconnaissance Report
-{% endblock %}
+{% block title %}Port Scan · {{ report.hostname }}{% endblock %}
 
 {% block content %}
 
-<div class="result-header">
-
-    <h1>Port Scan Report</h1>
-
-    <p>
-        Scan completed successfully. Review discovered hosts,
-        running services, technologies and HTTP response information.
-    </p>
-
-</div>
+{{ ui.report_header(current_tool, report.hostname, "cyber_scan_report.json", ["Completed in " ~ report.scan_time ~ " s"]) }}
 
 <div class="summary-grid">
-
-    <div class="summary-card">
-        <h3>Hostname</h3>
-        <p>{{ report.hostname }}</p>
-    </div>
-
-    <div class="summary-card">
-        <h3>IP Address</h3>
-        <p>{{ report.ip }}</p>
-    </div>
-
-    <div class="summary-card">
-        <h3>Reverse DNS</h3>
-        <p>{{ report.reverse_dns }}</p>
-    </div>
-
-    <div class="summary-card">
-        <h3>Host Status</h3>
-
-        {% if report.host_status == "Online" %}
-
-            <span class="badge-success">
-                {{ report.host_status }}
-            </span>
-
-        {% else %}
-
-            <span class="badge-danger">
-                {{ report.host_status }}
-            </span>
-
-        {% endif %}
-
-    </div>
-
-    <div class="summary-card">
-        <h3>Open Ports</h3>
-        <p>{{ report.open_ports|length }}</p>
-    </div>
-
-    <div class="summary-card">
-        <h3>Scan Duration</h3>
-        <p>{{ report.scan_time }}</p>
-    </div>
-
+    {{ ui.stat("IP address", report.ip) }}
+    {{ ui.stat("Reverse DNS", report.reverse_dns or "None", small=True) }}
+    {{ ui.stat("Host status", report.host_status, "ok" if report.host_status == "Online" else "bad") }}
+    {{ ui.stat("Open ports", report.open_ports | length, "warn" if report.open_ports | length > 5 else None) }}
+    {{ ui.stat("Scan duration", report.scan_time ~ " s") }}
 </div>
-
 
 <div class="result-card">
+    <h2>{{ ui.icon("radar") }} Discovered services <span class="count">{{ report.open_ports | length }}</span></h2>
 
-    <h2>Discovered Services</h2>
-
-    <table class="result-table">
-
-        <thead>
-
-        <tr>
-
-            <th>Port</th>
-            <th>Service</th>
-            <th>Server</th>
-            <th>Technology</th>
-            <th>Content Type</th>
-            <th>Length</th>
-
-        </tr>
-
-        </thead>
-
-        <tbody>
-
-        {% for port, info in report.open_ports.items() %}
-
-        <tr>
-
-            <td>{{ port }}</td>
-
-            <td>
-
-                {% if info.service == "HTTPS" %}
-
-                    <span class="https-badge">
-                        {{ info.service }}
-                    </span>
-
-                {% else %}
-
-                    <span class="http-badge">
-                        {{ info.service }}
-                    </span>
-
-                {% endif %}
-
-            </td>
-
-            <td>{{ info.headers.get("server","Unknown") }}</td>
-
-            <td>{{ info.technology }}</td>
-
-            <td>{{ info.headers.get("content-type","N/A") }}</td>
-
-            <td>{{ info.headers.get("content-length","N/A") }}</td>
-
-        </tr>
-
-        <tr>
-
-            <td colspan="6">
-
-                <details>
-
-                    <summary>View Response Headers</summary>
-
-                    <div class="header-box">
-
-                        {% for key,value in info.headers.items() %}
-
-                        <div class="header-row">
-
-                            <strong>{{ key }}</strong>
-
-                            <span>{{ value }}</span>
-
-                        </div>
-
-                        {% endfor %}
-
-                    </div>
-
-                </details>
-
-            </td>
-
-        </tr>
-
-        {% endfor %}
-
-        </tbody>
-
-    </table>
-
+    <div class="table-wrap">
+        <table class="result-table">
+            <thead>
+                <tr>
+                    <th>Port</th>
+                    <th>Service</th>
+                    <th>Server</th>
+                    <th>Technology</th>
+                    <th>Content type</th>
+                    <th>Length</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for port, info in report.open_ports.items() %}
+                <tr>
+                    <td class="mono"><strong>{{ port }}</strong>/tcp</td>
+                    <td>
+                        <span class="{{ 'https-badge' if info.service == 'HTTPS' else 'http-badge' }}">{{ info.service }}</span>
+                    </td>
+                    <td class="mono">{{ info.headers.get("server", "Unknown") }}</td>
+                    <td>{{ info.technology }}</td>
+                    <td class="mono">{{ info.headers.get("content-type", "N/A") }}</td>
+                    <td class="mono">{{ info.headers.get("content-length", "N/A") }}</td>
+                </tr>
+                <tr>
+                    <td colspan="6" style="padding-top:0">
+                        {% if info.headers %}
+                        <details class="disclosure">
+                            <summary>Response headers ({{ info.headers | length }})</summary>
+                            <div class="header-box">
+                                {% for key, value in info.headers.items() %}
+                                <div class="header-row"><strong>{{ key }}</strong><span>{{ value }}</span></div>
+                                {% endfor %}
+                            </div>
+                        </details>
+                        {% else %}
+                        <span class="empty">No banner returned by this service.</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </div>
 
-
-<div class="result-buttons">
-
-    <a href="/portscan" class="primary-btn">
-
-        Run Another Scan
-
-    </a>
-
-    <a href="/" class="primary-btn">
-
-        Dashboard
-
-    </a>
-
-    <button class="primary-btn"
-            onclick="downloadReport()">
-
-        Download JSON
-
-    </button>
-
-</div>
-
-
-<script type="application/json" id="report-data">
-{{ report | tojson }}
-</script>
-
-<script>
-
-function downloadReport(){
-
-    const raw=document.getElementById("report-data").textContent;
-
-    const data=JSON.parse(raw);
-
-    const blob=new Blob(
-        [JSON.stringify(data,null,2)],
-        {type:"application/json"}
-    );
-
-    const url=URL.createObjectURL(blob);
-
-    const a=document.createElement("a");
-
-    a.href=url;
-
-    a.download="cyber_scan_report.json";
-
-    document.body.appendChild(a);
-
-    a.click();
-
-    document.body.removeChild(a);
-
-    URL.revokeObjectURL(url);
-
-}
-
-</script>
+{{ ui.report_json(report) }}
 
 {% endblock %}
-```

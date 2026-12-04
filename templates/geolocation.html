@@ -1,73 +1,20 @@
 {% extends "base.html" %}
-
-{% block title %}
-
-IP Geolocation
-
-{% endblock %}
+{% import "_macros.html" as ui with context %}
 
 {% block content %}
 
+{{ ui.page_head(current_tool) }}
+
 <div class="tool-container">
 
-    <div class="tool-header">
-
-        <h1>IP Geolocation</h1>
-
-        <p>
-
-            Discover geographical and network information for any public IP address.
-
-        </p>
-
+    <div class="card">
+        <form class="tool-form" action="/geo" method="POST" data-scan data-scan-label="Looking up IP location">
+            {{ ui.target_input("ip", "IPv4 address or domain", "8.8.8.8", hint="Enter a public IPv4 address, or a domain to locate the server it resolves to.", icon_name="globe") }}
+            {{ ui.submit("Locate IP") }}
+        </form>
     </div>
 
-    <div class="tool-info">
-
-        <h3>Capabilities</h3>
-
-        <ul>
-
-            <li>Country & Region</li>
-
-            <li>City & Timezone</li>
-
-            <li>ISP Information</li>
-
-            <li>Latitude & Longitude</li>
-
-        </ul>
-
-    </div>
-
-    <form class="tool-form" action="/geo" method="POST">
-
-        <label>Public IP Address</label>
-
-        <input
-            class="tool-input"
-            type="text"
-            name="ip"
-            placeholder="8.8.8.8"
-            required>
-
-        <button class="primary-btn">
-
-            Lookup IP
-
-        </button>
-
-    </form>
-
-    <div class="tool-actions">
-
-        <a href="/" class="secondary-btn">
-
-            ← Back to Dashboard
-
-        </a>
-
-    </div>
+    {{ ui.info_panel(['Country, region, city and postal code', 'ISP and owning organisation', 'Timezone', 'Latitude and longitude'], samples=['8.8.8.8', '1.1.1.1', 'github.com'], tool=current_tool) }}
 
 </div>
 

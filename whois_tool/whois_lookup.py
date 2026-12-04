@@ -1,5 +1,15 @@
 import whois
 import re
+from datetime import datetime
+
+from whois.parser import WhoisEntry
+from whois.whois import NICClient
+
+try:
+    from whois.exceptions import PywhoisError, WhoisError
+except ImportError:  # older python-whois versions
+    from whois.parser import PywhoisError
+    WhoisError = PywhoisError
 
 
 def clean_value(value):
@@ -15,22 +25,59 @@ def format_date(value):
     if isinstance(value, list):
         value = value[0]
 
-    if value:
+    if isinstance(value, datetime):
         return value.strftime("%d-%m-%Y")
+
+    if value:
+        return str(value)
 
     return "N/A"
 
 
-def whois_lookup(domain):
+# Registries that IANA no longer lists a port-43 server for, but which
+# still answer WHOIS queries (python-whois cannot find these on its own).
+FALLBACK_SERVERS = {
+    "uk": "whois.nic.uk",
+}
+
+
+def query_whois(domain):
+    """Run the library lookup, falling back to a known registry server."""
 
     try:
-        if not re.match(r"^(?!-)(?:[A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,}$", domain):
 
-         raise Exception(
-        "Please enter a valid domain name (example: google.com)."
-    )
+        return whois.whois(domain)
 
-        data = whois.whois(domain)
+    except WhoisError as e:
+
+        tld = domain.rsplit(".", 1)[-1]
+
+        server = FALLBACK_SERVERS.get(tld)
+
+        if not server:
+            raise e
+
+        text = NICClient().whois(domain, server, 0, timeout=10)
+
+        if not text:
+            raise e
+
+        return WhoisEntry.load(domain, text)
+
+
+def whois_lookup(domain):
+
+    domain = domain.strip().lower().rstrip(".")
+
+    if not re.match(r"^(?!-)(?:[A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,}$", domain):
+
+        raise Exception(
+            "Please enter a valid domain name (example: google.com)."
+        )
+
+    try:
+
+        data = query_whois(domain)
 
         if not data:
             raise Exception("Unable to retrieve WHOIS information.")
@@ -101,7 +148,7 @@ def whois_lookup(domain):
 
         return report
 
-    except whois.parser.PywhoisError:
+    except PywhoisError:
 
         raise Exception(
             "The supplied domain does not exist or WHOIS information is unavailable."

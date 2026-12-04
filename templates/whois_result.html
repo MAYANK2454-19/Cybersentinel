@@ -1,264 +1,66 @@
-```html
 {% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
 
-{% block title %}
-WHOIS Report
-{% endblock %}
-
-{% block page_title %}
-WHOIS Lookup
-{% endblock %}
-
-{% block subtitle %}
-Domain Registration Intelligence
-{% endblock %}
+{% block title %}WHOIS · {{ report.domain }}{% endblock %}
 
 {% block content %}
 
-<div class="result-header">
-
-    <h1>WHOIS Report</h1>
-
-    <p>
-
-        Domain registration information collected successfully.
-        Review registrar information, registration timeline and
-        authoritative name servers.
-
-    </p>
-
-</div>
-
+{{ ui.report_header(current_tool, report.domain | lower, "whois_report.json") }}
 
 <div class="summary-grid">
+    {{ ui.stat("Registrar", report.registrar, small=True) }}
+    {{ ui.stat("Created", report.creation_date) }}
+    {{ ui.stat("Expires", report.expiration_date) }}
+    {{ ui.stat("Name servers", report.name_servers | length) }}
+</div>
 
-    <div class="summary-card">
+<div class="grid-2" style="margin-top:20px">
 
-        <h3>Domain</h3>
-
-        <p>{{ report.domain }}</p>
-
+    <div class="result-card">
+        <h2>{{ ui.icon("file") }} Registration</h2>
+        <table class="kv">
+            {{ ui.kv("Domain", report.domain) }}
+            {{ ui.kv("Registrar", report.registrar) }}
+            {{ ui.kv("Created", report.creation_date) }}
+            {{ ui.kv("Last updated", report.updated_date) }}
+            {{ ui.kv("Expires", report.expiration_date) }}
+            {{ ui.kv("Status", report.status) }}
+            {{ ui.kv("DNSSEC", report.dnssec) }}
+        </table>
     </div>
 
-    <div class="summary-card">
-
-        <h3>Registrar</h3>
-
-        <p>{{ report.registrar }}</p>
-
-    </div>
-
-    <div class="summary-card">
-
-        <h3>Created</h3>
-
-        <p>{{ report.creation_date }}</p>
-
-    </div>
-
-    <div class="summary-card">
-
-        <h3>Expires</h3>
-
-        <p>{{ report.expiration_date }}</p>
-
+    <div class="result-card">
+        <h2>{{ ui.icon("info") }} Registrant</h2>
+        <table class="kv">
+            {{ ui.kv("Name", report.registrant) }}
+            {{ ui.kv("Organisation", report.organization) }}
+            {{ ui.kv("Email", report.email) }}
+            {{ ui.kv("Phone", report.phone) }}
+            {{ ui.kv("Address", report.address) }}
+            {{ ui.kv("City", report.city) }}
+            {{ ui.kv("State", report.state) }}
+            {{ ui.kv("Country", report.country) }}
+            {{ ui.kv("Postal code", report.zipcode) }}
+        </table>
     </div>
 
 </div>
-
-
 
 <div class="result-card">
-
-    <h2>Registration Information</h2>
-
-    <table class="result-table">
-
-        <tr>
-
-            <td>Domain</td>
-
-            <td>{{ report.domain }}</td>
-
-        </tr>
-
-        <tr>
-
-            <td>Registrar</td>
-
-            <td>{{ report.registrar }}</td>
-
-        </tr>
-
-        <tr>
-
-            <td>Creation Date</td>
-
-            <td>{{ report.creation_date }}</td>
-
-        </tr>
-
-        <tr>
-
-            <td>Last Updated</td>
-
-            <td>{{ report.updated_date }}</td>
-
-        </tr>
-
-        <tr>
-
-            <td>Expiration Date</td>
-
-            <td>{{ report.expiration_date }}</td>
-
-        </tr>
-        <tr>
-    <td>Registrant</td>
-    <td>{{ report.registrant }}</td>
-</tr>
-
-<tr>
-    <td>Organization</td>
-    <td>{{ report.organization }}</td>
-</tr>
-
-<tr>
-    <td>Email</td>
-    <td>{{ report.email }}</td>
-</tr>
-
-<tr>
-    <td>Phone</td>
-    <td>{{ report.phone }}</td>
-</tr>
-
-<tr>
-    <td>Address</td>
-    <td>{{ report.address }}</td>
-</tr>
-
-<tr>
-    <td>City</td>
-    <td>{{ report.city }}</td>
-</tr>
-
-<tr>
-    <td>State</td>
-    <td>{{ report.state }}</td>
-</tr>
-
-<tr>
-    <td>Country</td>
-    <td>{{ report.country }}</td>
-</tr>
-
-<tr>
-    <td>Postal Code</td>
-    <td>{{ report.zipcode }}</td>
-</tr>
-
-<tr>
-    <td>DNSSEC</td>
-    <td>{{ report.dnssec }}</td>
-</tr>
-
-<tr>
-    <td>Status</td>
-    <td>{{ report.status }}</td>
-</tr>
-
-    </table>
-
-</div>
-
-
-
-<div class="result-card">
-
-    <h2>Authoritative Name Servers</h2>
-
-    <div class="san-container">
-
-        {% for ns in report.name_servers %}
-
-            <span class="san-tag">
-
-                {{ ns }}
-
-            </span>
-
-        {% endfor %}
-
+    <h2>{{ ui.icon("server") }} Name servers <span class="count">{{ report.name_servers | length }}</span></h2>
+    {% if report.name_servers %}
+    <div class="tag-cloud">
+        {% for ns in report.name_servers %}<span class="tag">{{ ns | lower }}</span>{% endfor %}
     </div>
-
+    {% else %}
+    <p class="empty">No name servers were published in the WHOIS record.</p>
+    {% endif %}
 </div>
 
+<p class="field-hint" style="margin-top:16px">
+    Many registrars redact registrant contact details for privacy (GDPR), so “Not available” is expected for most domains.
+</p>
 
-
-<div class="result-buttons">
-
-    <a href="/whois" class="primary-btn">
-
-        Run Another Lookup
-
-    </a>
-
-    <a href="/" class="primary-btn">
-
-        Dashboard
-
-    </a>
-
-    <button class="primary-btn"
-            onclick="downloadReport()">
-
-        Download JSON
-
-    </button>
-
-</div>
-
-
-
-<script type="application/json" id="report-data">
-
-{{ report | tojson }}
-
-</script>
-
-<script>
-
-function downloadReport(){
-
-    const raw=document.getElementById("report-data").textContent;
-
-    const data=JSON.parse(raw);
-
-    const blob=new Blob(
-        [JSON.stringify(data,null,2)],
-        {type:"application/json"}
-    );
-
-    const url=URL.createObjectURL(blob);
-
-    const a=document.createElement("a");
-
-    a.href=url;
-
-    a.download="whois_report.json";
-
-    document.body.appendChild(a);
-
-    a.click();
-
-    document.body.removeChild(a);
-
-    URL.revokeObjectURL(url);
-
-}
-
-</script>
+{{ ui.report_json(report) }}
 
 {% endblock %}
-```

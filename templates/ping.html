@@ -1,73 +1,20 @@
 {% extends "base.html" %}
-
-{% block title %}
-
-Ping Analyzer
-
-{% endblock %}
+{% import "_macros.html" as ui with context %}
 
 {% block content %}
 
+{{ ui.page_head(current_tool) }}
+
 <div class="tool-container">
 
-    <div class="tool-header">
-
-        <h1>Ping Analyzer</h1>
-
-        <p>
-            Test host availability and measure network latency using ICMP echo requests.
-        </p>
-
+    <div class="card">
+        <form class="tool-form" action="/ping" method="POST" data-scan data-scan-label="Measuring latency">
+            {{ ui.target_input("hostname", "Hostname or IP address", "example.com", hint="CyberSentinel measures reachability over TCP (ports 80, 443, 22), so it works where ICMP is blocked.", icon_name="activity") }}
+            {{ ui.submit("Run ping") }}
+        </form>
     </div>
 
-    <div class="tool-info">
-
-        <h3>Capabilities</h3>
-
-        <ul>
-
-            <li>Host Availability</li>
-
-            <li>Latency Measurement</li>
-
-            <li>Packet Statistics</li>
-
-            <li>Network Diagnostics</li>
-
-        </ul>
-
-    </div>
-
-    <form class="tool-form" action="/ping" method="POST">
-
-        <label>Target Host</label>
-
-        <input
-            class="tool-input"
-            type="text"
-            name="hostname"
-            placeholder="example.com or 8.8.8.8"
-            required>
-
-        <button
-            class="primary-btn"
-            type="submit">
-
-            Start Ping
-
-        </button>
-
-    </form>
-
-    <div class="tool-actions">
-
-        <a href="/" class="secondary-btn">
-
-            ← Back to Dashboard
-
-        </a>
-
-    </div>
+    {{ ui.info_panel(['Resolved IP address and reachability', 'Packets sent, received and loss', 'Minimum, average and maximum round-trip time', 'Jitter across samples'], samples=['example.com', 'google.com', '1.1.1.1'], tool=current_tool) }}
 
 </div>
 

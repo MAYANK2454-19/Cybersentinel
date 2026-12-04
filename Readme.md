@@ -525,9 +525,12 @@ Move into the project directory:
 cd CyberSentinel
 ```
 
-Install dependencies:
+Create a virtual environment and install dependencies (Python 3.11+):
 
 ```bash
+python -m venv venv
+venv\Scripts\activate        # Windows
+# source venv/bin/activate   # macOS / Linux
 pip install -r requirements.txt
 ```
 
@@ -540,8 +543,11 @@ python main.py
 The application will be available at:
 
 ```text
-http://127.0.0.1:5000
+http://127.0.0.1:4000
 ```
+
+Optional environment variables: `PORT` (default `4000`), `HOST` (default `127.0.0.1`),
+and `FLASK_DEBUG=1` to enable Flask's debugger during development.
 
 ---
 

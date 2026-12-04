@@ -1,73 +1,20 @@
 {% extends "base.html" %}
-
-{% block title %}
-
-DNS Enumeration
-
-{% endblock %}
+{% import "_macros.html" as ui with context %}
 
 {% block content %}
 
+{{ ui.page_head(current_tool) }}
+
 <div class="tool-container">
 
-    <div class="tool-header">
-
-        <h1>DNS Enumeration</h1>
-
-        <p>
-
-            Enumerate DNS records including A, AAAA, MX, NS, TXT and SOA.
-
-        </p>
-
+    <div class="card">
+        <form class="tool-form" action="/dns" method="POST" data-scan data-scan-label="Resolving DNS records">
+            {{ ui.target_input("domain", "Domain name", "example.com", hint="Records are resolved live using your system's DNS resolver.", icon_name="server") }}
+            {{ ui.submit("Enumerate DNS") }}
+        </form>
     </div>
 
-    <div class="tool-info">
-
-        <h3>Capabilities</h3>
-
-        <ul>
-
-            <li>A & AAAA Records</li>
-
-            <li>MX Records</li>
-
-            <li>TXT Records</li>
-
-            <li>SOA & NS Records</li>
-
-        </ul>
-
-    </div>
-
-    <form class="tool-form" action="/dns" method="POST">
-
-        <label>Domain Name</label>
-
-        <input
-            class="tool-input"
-            type="text"
-            name="domain"
-            placeholder="google.com"
-            required>
-
-        <button class="primary-btn">
-
-            Enumerate DNS
-
-        </button>
-
-    </form>
-
-    <div class="tool-actions">
-
-        <a href="/" class="secondary-btn">
-
-            ← Back to Dashboard
-
-        </a>
-
-    </div>
+    {{ ui.info_panel(['A and AAAA (IPv4 / IPv6) addresses', 'MX mail exchangers', 'NS authoritative name servers', 'TXT records (SPF, DKIM, verification)', 'CNAME and SOA records'], samples=['example.com', 'github.com', 'cloudflare.com'], tool=current_tool) }}
 
 </div>
 

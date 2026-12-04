@@ -1,3 +1,5 @@
+import socket
+
 from ping_tool.ping import ping_host
 from dns_tool.dns_lookup import dns_lookup
 from whois_tool.whois_lookup import whois_lookup
@@ -257,7 +259,15 @@ def unified_scan(
 
             else:
 
-                ip = target
+                try:
+
+                    ip = socket.gethostbyname(target)
+
+                except socket.gaierror:
+
+                    raise Exception(
+                        "Unable to resolve the target to an IP address."
+                    )
 
             result = ip_lookup(ip)
 

@@ -1,77 +1,32 @@
 {% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
 
-{% block title %}
-CyberSentinel | Error
-{% endblock %}
-
-{% block page_title %}
-CyberSentinel
-{% endblock %}
-
-{% block subtitle %}
-Reconnaissance Platform
-{% endblock %}
+{% block title %}Scan failed{% endblock %}
+{% block page_title %}Notice{% endblock %}
 
 {% block content %}
 
-<div class="tool-container">
+<div class="error-wrap">
 
-    <div class="tool-header">
+    <div class="error-icon">{{ ui.icon("alert") }}</div>
 
-        <h1>⚠ Scan Failed</h1>
+    <h1>{% if current_tool %}{{ current_tool.name }} couldn't complete{% else %}Something went wrong{% endif %}</h1>
 
-        <p>
-            CyberSentinel could not complete the requested operation.
-        </p>
+    <p class="error-message">{{ message }}</p>
 
-    </div>
-
-    <div class="card error-card">
-
-        <h2>Error Details</h2>
-
-        <p class="error-message">
-
-            {{ message }}
-
-        </p>
-
-        <hr>
-
-        <h3>Possible Reasons</h3>
-
-        <ul class="error-list">
-
-            <li>Invalid hostname or IP address</li>
-
-            <li>Target is unreachable</li>
-
-            <li>DNS resolution failed</li>
-
-            <li>Connection timed out</li>
-
-            <li>Requested service is unavailable</li>
-
-        </ul>
-
-    </div>
+    <ul class="error-tips">
+        <li>Check the target is spelled correctly — a domain like <code>example.com</code>, without <code>https://</code>.</li>
+        <li>Make sure this machine is connected to the internet.</li>
+        <li>Some hosts block probes or rate-limit lookups; try again shortly or use another target.</li>
+    </ul>
 
     <div class="result-buttons">
-
-        <button class="primary-btn"
-                onclick="history.back()">
-
-            Try Again
-
-        </button>
-
-        <a href="/"
-           class="primary-btn">
-
-            Dashboard
-
-        </a>
-
+        <button type="button" class="btn btn-ghost" onclick="history.back()">{{ ui.icon("arrow-left") }} Go back</button>
+        {% if current_tool %}
+        <a href="{{ current_tool.path }}" class="btn btn-primary">{{ ui.icon("refresh") }} Try again</a>
+        {% else %}
+        <a href="/" class="btn btn-primary">Dashboard</a>
+        {% endif %}
     </div>
 
 </div>

@@ -1,67 +1,20 @@
 {% extends "base.html" %}
-
-{% block title %}SSL Inspector{% endblock %}
+{% import "_macros.html" as ui with context %}
 
 {% block content %}
 
+{{ ui.page_head(current_tool) }}
+
 <div class="tool-container">
 
-    <div class="tool-header">
-
-        <h1>SSL Certificate Inspector</h1>
-
-        <p>
-            Inspect TLS certificates, encryption details and certificate validity.
-        </p>
-
+    <div class="card">
+        <form class="tool-form" action="/ssl" method="POST" data-scan data-scan-label="Inspecting TLS certificate">
+            {{ ui.target_input("domain", "Domain name", "example.com", hint="Connects to port 443 and validates the certificate chain.", icon_name="lock") }}
+            {{ ui.submit("Inspect certificate") }}
+        </form>
     </div>
 
-    <div class="tool-info">
-
-        <h3>Capabilities</h3>
-
-        <ul>
-
-            <li>Certificate Information</li>
-
-            <li>Issuer Details</li>
-
-            <li>Validity Period</li>
-
-            <li>TLS Version Detection</li>
-
-        </ul>
-
-    </div>
-
-    <form class="tool-form" action="/ssl" method="POST">
-
-        <label>Target Domain</label>
-
-        <input
-            class="tool-input"
-            type="text"
-            name="domain"
-            placeholder="example.com"
-            required>
-
-        <button class="primary-btn">
-
-            Analyze SSL
-
-        </button>
-
-    </form>
-
-    <div class="tool-actions">
-
-        <a href="/" class="secondary-btn">
-
-            ← Back to Dashboard
-
-        </a>
-
-    </div>
+    {{ ui.info_panel(['Certificate subject and issuing CA', 'Validity window and days remaining', 'Negotiated TLS protocol version', 'Subject Alternative Names (SANs)'], samples=['github.com', 'expired.badssl.com', 'self-signed.badssl.com'], tool=current_tool) }}
 
 </div>
 

@@ -55,6 +55,19 @@ def run_attack_surface(domain, selected_modules):
 
     report["recommendations"] = risk["recommendations"]
 
+    failed = sum(
+        1 for result in report["modules"].values()
+        if isinstance(result, dict) and "error" in result
+    )
+
+    report["summary"] = {
+        "selected": len(selected_modules),
+        "successful": len(report["modules"]) - failed,
+        "failed": failed,
+    }
+
+    report["score"] = risk["score"]
+
     report["duration"] = round(
         time.time() - start,
         2

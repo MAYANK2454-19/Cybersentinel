@@ -1,103 +1,61 @@
 {% extends "base.html" %}
-
-{% block title %}
-
-Port Scan
-
-{% endblock %}
+{% import "_macros.html" as ui with context %}
 
 {% block content %}
 
+{{ ui.page_head(current_tool) }}
+
 <div class="tool-container">
 
-    <div class="tool-header">
+    <div class="card">
+        <form class="tool-form" action="/portscan" method="POST" data-scan data-scan-label="Scanning TCP ports">
 
-        <h1>Port Scanner</h1>
+            {{ ui.target_input("hostname", "Target hostname", "scanme.nmap.org", icon_name="radar") }}
 
-        <p>
-            Discover open TCP ports, identify running services and perform basic network reconnaissance.
-        </p>
+            <div class="field-row">
+                <div class="field">
+                    <label for="start_port">Start port</label>
+                    <input class="input" id="start_port" type="number" name="start_port" value="1" min="1" max="65535" required>
+                </div>
+                <div class="field">
+                    <label for="end_port">End port</label>
+                    <input class="input" id="end_port" type="number" name="end_port" value="1000" min="1" max="65535" required>
+                </div>
+            </div>
 
+            <div class="field" style="margin-top:12px">
+                <span class="field-label">Presets</span>
+                <div class="chips">
+                    <button type="button" class="chip" data-range="1-1000">Common · 1–1000</button>
+                    <button type="button" class="chip" data-range="1-100">Well-known · 1–100</button>
+                    <button type="button" class="chip" data-range="80-443">Web · 80–443</button>
+                    <button type="button" class="chip" data-range="1-10000">Extended · 1–10000</button>
+                </div>
+            </div>
+
+            {{ ui.submit("Start port scan") }}
+
+        </form>
     </div>
 
-    <div class="tool-info">
-
-        <h3>Capabilities</h3>
-
-        <ul>
-
-            <li>TCP Connect Scan</li>
-
-            <li>Banner Grabbing</li>
-
-            <li>Service Detection</li>
-
-            <li>JSON Report Export</li>
-
-        </ul>
-
-    </div>
-
-   <form class="tool-form" action="/portscan" method="POST">
-
-    <label>Target Host</label>
-
-    <input
-        class="tool-input"
-        type="text"
-        name="hostname"
-        placeholder="example.com "
-        required>
-
-    <div class="port-grid">
-
-        <div>
-
-            <label>Start Port</label>
-
-            <input
-                class="tool-input"
-                type="number"
-                name="start_port"
-                value="1"
-                min="1"
-                max="65535"
-                required>
-
-        </div>
-
-        <div>
-
-            <label>End Port</label>
-
-            <input
-                class="tool-input"
-                type="number"
-                name="end_port"
-                value="1000"
-                min="1"
-                max="65535"
-                required>
-
-        </div>
-
-    </div>
-
-    <button class="primary-btn" type="submit">
-
-        Start Scan
-
-    </button>
-
-</form>
-    <div class="tool-actions">
-
-    <a href="/" class="secondary-btn">
-        ← Back to Dashboard
-    </a>
+    {{ ui.info_panel(
+        ["Open TCP ports in the chosen range", "Likely service for each port", "Server software from HTTP banners", "Raw response headers per service"],
+        samples=["scanme.nmap.org", "example.com"], tool=current_tool,
+        notice="Only scan hosts you own or are authorised to test. scanme.nmap.org is provided by the Nmap project for this purpose."
+    ) }}
 
 </div>
 
-</div>
+{% endblock %}
 
+{% block scripts %}
+<script>
+    document.querySelectorAll("[data-range]").forEach(function (chip) {
+        chip.addEventListener("click", function () {
+            var parts = chip.dataset.range.split("-");
+            document.getElementById("start_port").value = parts[0];
+            document.getElementById("end_port").value = parts[1];
+        });
+    });
+</script>
 {% endblock %}
