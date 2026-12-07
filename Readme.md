@@ -553,7 +553,7 @@ and `FLASK_DEBUG=1` to enable Flask's debugger during development.
 
 # Deployment
 
-Live demo: **https://cybersentinel-amber.vercel.app**
+Live demo: **https://cybersentinel-app.vercel.app**
 
 CyberSentinel is deployed on Vercel, which runs the Flask app in `main.py` directly.
 `vercel.json` routes every request to the app and `.vercelignore` keeps the virtual
