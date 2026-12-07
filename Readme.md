@@ -553,16 +553,21 @@ and `FLASK_DEBUG=1` to enable Flask's debugger during development.
 
 # Deployment
 
-CyberSentinel is designed to run both locally and on Railway.
+Live demo: **https://cybersentinel-amber.vercel.app**
 
-For Railway deployment:
+CyberSentinel is deployed on Vercel, which runs the Flask app in `main.py` directly.
+`vercel.json` routes every request to the app and `.vercelignore` keeps the virtual
+environment out of the upload. To deploy a new version with the Vercel CLI:
 
-1. Push the project to GitHub.
-2. Create a Railway project.
-3. Connect the GitHub repository.
-4. Deploy automatically.
+```bash
+vercel deploy --prod
+```
 
-Production startup command:
+On the public deployment (where Vercel sets `VERCEL=1`) each port scan is limited to
+1,000 ports, so the hosted demo cannot be used for large scans of third-party hosts.
+Running locally there is no limit: the full range 1 to 65535 can be scanned.
+
+The app also still runs on any WSGI host, for example with:
 
 ```bash
 gunicorn main:app

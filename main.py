@@ -19,6 +19,12 @@ from attack_surface_mapper.asm import run_attack_surface
 
 app = Flask(__name__)
 
+# On the public Vercel deployment (Vercel sets VERCEL=1) each port scan is
+# capped, so the hosted demo cannot be used for large scans of third parties.
+# Running locally there is no cap: the full 1-65535 range is available.
+PUBLIC_DEPLOYMENT = os.environ.get("VERCEL") == "1"
+MAX_PORTS_PER_SCAN = 1000 if PUBLIC_DEPLOYMENT else None
+
 
 # ---------------------------------------------------------------
 # Tool registry – drives the sidebar, dashboard and page headers
@@ -96,6 +102,7 @@ TOOLS_BY_ENDPOINT = {tool["endpoint"]: tool for tool in TOOLS}
 @app.context_processor
 def inject_tools():
     return {
+        "MAX_PORTS_PER_SCAN": MAX_PORTS_PER_SCAN,
         "TOOLS": TOOLS,
         "current_tool": TOOLS_BY_ENDPOINT.get(request.endpoint),
     }
@@ -143,6 +150,22 @@ def resolve_to_ip(target):
         raise ValueError(f"Unable to resolve '{target}' to an IP address.")
 
 
+def check_port_budget(start_port, end_port):
+    """Refuse ranges larger than the public deployment allows."""
+    if MAX_PORTS_PER_SCAN is None:
+        return
+    try:
+        count = int(end_port) - int(start_port) + 1
+    except (TypeError, ValueError):
+        return  # the scanner itself reports malformed ports
+    if count > MAX_PORTS_PER_SCAN:
+        raise ValueError(
+            f"The public demo scans up to {MAX_PORTS_PER_SCAN:,} ports at a time "
+            f"(you asked for {count:,}). Choose a smaller range, or run CyberSentinel "
+            "locally to scan all 65,535 ports."
+        )
+
+
 def error_page(message, status=200):
     return render_template("error.html", message=message), status
 
@@ -179,6 +202,8 @@ def portscan():
                 end_port = int(request.form.get("end_port", ""))
             except ValueError:
                 raise ValueError("Start and end ports must be whole numbers between 1 and 65535.")
+
+            check_port_budget(start_port, end_port)
 
             report = run_scan(hostname, start_port, end_port)
 
@@ -370,6 +395,9 @@ def unified():
             if not modules:
                 raise ValueError("Select at least one module to run.")
 
+            if "ports" in modules:
+                check_port_budget(start_port, end_port)
+
             report = unified_scan(target, modules, start_port, end_port)
 
             return render_template("unified_result.html", report=report)
@@ -416,7 +444,7 @@ def attack_surface():
 def favicon():
     # Browsers request /favicon.ico at the site root regardless of <link> tags.
     return send_from_directory(
-        os.path.join(app.root_path, "static", "images"),
+        os.path.join(app.static_folder, "images"),
         "favicon.ico",
         mimetype="image/vnd.microsoft.icon",
     )

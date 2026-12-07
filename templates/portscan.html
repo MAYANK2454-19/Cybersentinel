@@ -29,8 +29,16 @@
                     <button type="button" class="chip" data-range="1-1000">Common · 1–1000</button>
                     <button type="button" class="chip" data-range="1-100">Well-known · 1–100</button>
                     <button type="button" class="chip" data-range="80-443">Web · 80–443</button>
+                    {% if not MAX_PORTS_PER_SCAN %}
                     <button type="button" class="chip" data-range="1-10000">Extended · 1–10000</button>
+                    <button type="button" class="chip" data-range="1-65535">Full · 1–65535</button>
+                    {% endif %}
                 </div>
+                {% if MAX_PORTS_PER_SCAN %}
+                <span class="field-hint">Public demo: up to {{ "{:,}".format(MAX_PORTS_PER_SCAN) }} ports per scan. Run CyberSentinel locally to scan all 65,535.</span>
+                {% else %}
+                <span class="field-hint">A full 1–65535 scan takes about 5 minutes.</span>
+                {% endif %}
             </div>
 
             {{ ui.submit("Start port scan") }}
